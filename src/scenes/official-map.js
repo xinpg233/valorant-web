@@ -9,7 +9,7 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { WeaponViewModel, applyWeaponEnvironment } from '../weapons/weapon-model.js?v=049f9e06';
 import { preloadOfficialFP } from '../weapons/official-fp.js?v=43590a53';
-import { createAudio } from '../audio/audio.js?v=16c57301';
+import { createAudio } from '../audio/audio.js?v=3ed532c8';
 import { createBallistics } from './official-ballistics.js?v=9916171f';
 import { createSkillSandbox, getAgentDef, getSkillsFor, SKILL_SLOTS } from './official-skills.js?v=718110d2';
 import { AGENTS } from '../data/agents.js?v=8873bf1a';

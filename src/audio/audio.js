@@ -13,7 +13,7 @@ const KILL_SAMPLES = ['Base_Kill_1', 'Base_Kill_2', 'Base_Kill_3', 'Base_Kill_4'
 const OFFICIAL_GUN_KEYS = [];
 for (const slot of Object.values(WEAPON_AUDIO_SLOT)) OFFICIAL_GUN_KEYS.push('official/' + slot + '_fire', 'official/' + slot + '_reload');
 const GUN_SAMPLE_KEYS = ['vandal', 'phantom', 'sheriff', 'sniper_fire', 'headhunter_shot', 'tdf_shot', 'smg_suppressed_fire', 'rifle_auto_fire', 'pistol_fire', 'shotgun_fire', ...OFFICIAL_GUN_KEYS, 'official/kill_confirm'];
-const MISC_SAMPLE_KEYS = ['reload_rifle', 'equip_rifle', 'melee_swing', 'shield_break', 'explosion_frag', 'smoke_bloom', 'official/jump', 'official/land'];
+const MISC_SAMPLE_KEYS = ['reload_rifle', 'equip_rifle', 'melee_swing', 'shield_break', 'explosion_frag', 'smoke_bloom', 'official/jump', 'official/land', 'official/footsteps'];
 // S16.78：镭切 EX.O Edge 官方预览片原声（Riot 官方炫彩视频抽轨，官方挥刀/重击/检视）
 const EXO_KEYS = ['official/exo_swing1', 'official/exo_swing2', 'official/exo_swing3', 'official/exo_swing4', 'official/exo_heavy', 'official/exo_equip'];
 // 武器 id → 采样文件（国服/官方原皮手感）；
@@ -699,6 +699,14 @@ export function createAudio(opts = {}) {
   function footstep(surface = 'concrete', loud = 1, agentId = null) {
     const c = ok(); if (!c) return;
     const t0 = c.currentTime;
+    // S16.97：优先官方 Wwise 实录脚步（Play_FS_CombatBootMale_Run，valorstrike 解包）；非混凝土表面保留原处理
+    if (surface === 'concrete') {
+      const of = audioBuffers.get('official/footsteps');
+      if (of && playDecoded('official/footsteps', { dest: stepBus, gain: of.norm * 0.42 * loud, rate: 0.985 + Math.random() * 0.03, durCap: 0.30, fadeOut: 0.04 })) {
+        officialStats.footstep++;
+        return;
+      }
+    }
     if (agentId) {
       const list = AGENT_FOOTSTEPS[agentId];
       if (list && list.length) {
@@ -728,6 +736,13 @@ export function createAudio(opts = {}) {
     const d = Math.hypot(dx, dy, dz);
     if (d > 26) return;
     out.gain.value = clamp(1 - (d - 2) / 34, 0.12, 1) * loud;
+    if ((o.surface || 'concrete') === 'concrete') {
+      const of = audioBuffers.get('official/footsteps');
+      if (of && playDecoded('official/footsteps', { dest: out, gain: of.norm * 0.54, rate: 0.985 + Math.random() * 0.03, durCap: 0.32, fadeOut: 0.04 })) {
+        officialStats.footstep++;
+        return;
+      }
+    }
     if (o.agentId) {
       const list = AGENT_FOOTSTEPS[o.agentId];
       if (list && list.length) {

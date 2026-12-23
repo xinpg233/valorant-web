@@ -16,7 +16,7 @@ import { isTouchDevice } from '../core/device.js?v=27497164';
 import { createTouchControls } from '../ui/touch-controls.js?v=7f8d1cc4';
 import { applyCrosshair, crosshairStyle } from '../ui/crosshair.js?v=01da1306';
 import { getTouch } from '../ui/touch-layout.js?v=addb4d65';
-import { createAudio } from '../audio/audio.js?v=16c57301';
+import { createAudio } from '../audio/audio.js?v=3ed532c8';
 
 const DEG2RAD = Math.PI / 180;
 const RAD2DEG = 180 / Math.PI;
