@@ -13,7 +13,7 @@ const KILL_SAMPLES = ['Base_Kill_1', 'Base_Kill_2', 'Base_Kill_3', 'Base_Kill_4'
 const OFFICIAL_GUN_KEYS = [];
 for (const slot of Object.values(WEAPON_AUDIO_SLOT)) OFFICIAL_GUN_KEYS.push('official/' + slot + '_fire', 'official/' + slot + '_reload');
 const GUN_SAMPLE_KEYS = ['vandal', 'phantom', 'sheriff', 'sniper_fire', 'headhunter_shot', 'tdf_shot', 'smg_suppressed_fire', 'rifle_auto_fire', 'pistol_fire', 'shotgun_fire', ...OFFICIAL_GUN_KEYS, 'official/kill_confirm'];
-const MISC_SAMPLE_KEYS = ['reload_rifle', 'equip_rifle', 'melee_swing', 'shield_break', 'explosion_frag', 'smoke_bloom'];
+const MISC_SAMPLE_KEYS = ['reload_rifle', 'equip_rifle', 'melee_swing', 'shield_break', 'explosion_frag', 'smoke_bloom', 'official/jump', 'official/land'];
 // S16.78：镭切 EX.O Edge 官方预览片原声（Riot 官方炫彩视频抽轨，官方挥刀/重击/检视）
 const EXO_KEYS = ['official/exo_swing1', 'official/exo_swing2', 'official/exo_swing3', 'official/exo_swing4', 'official/exo_heavy', 'official/exo_equip'];
 // 武器 id → 采样文件（国服/官方原皮手感）；
@@ -745,6 +745,21 @@ export function createAudio(opts = {}) {
     noiseAt(c, out, t0, { dur: 0.035, f: f * 2.0, q: 1.1, peak: 0.05, delay: 0.016 });
     toneAt(c, out, t0, { f: 84, f2: 50, type: 'sine', a: 0.002, d: 0.055, peak: 0.10 });
   }
+  // S16.96：官方起跳/落地音（valorstrike 从 Wwise bank 解出的 Play_FS_CombatBootMale_Jump/Land）
+  function jump() {
+    const c = ok(); if (!c) return;
+    const ent = audioBuffers.get('official/jump');
+    if (ent && playDecoded('official/jump', { dest: stepBus, gain: ent.norm * 0.58, rate: 0.985 + Math.random() * 0.03, durCap: 0.5 })) { officialStats.footstep++; return; }
+    noiseAt(c, stepBus, c.currentTime, { dur: 0.07, f: 1300, q: 0.8, peak: 0.08, f2: 500 });
+  }
+  function land(o = {}) {
+    const c = ok(); if (!c) return;
+    const loud = clamp(o.loud == null ? 0.9 : o.loud, 0.25, 1.25);
+    const ent = audioBuffers.get('official/land');
+    if (ent && playDecoded('official/land', { dest: stepBus, gain: ent.norm * 0.72 * loud, rate: 0.985 + Math.random() * 0.03, durCap: 0.5 })) { officialStats.footstep++; return; }
+    noiseAt(c, stepBus, c.currentTime, { dur: 0.09, f: 420, q: 0.7, peak: 0.14 * loud, f2: 160, type: 'lowpass' });
+    toneAt(c, stepBus, c.currentTime, { f: 78, f2: 46, type: 'sine', a: 0.002, d: 0.08, peak: 0.09 * loud });
+  }
   const listenerPos = { x: 0, y: 1.6, z: 0 };
   // 记录 listener 位置供 step3D 距离判断
   const _origUpdateListener = updateListener;
@@ -794,7 +809,7 @@ export function createAudio(opts = {}) {
     sampleCache.clear(); voiceCache.clear(); audioBuffers.clear(); loading.clear(); failedLoads.clear();
   }
   return {
-    unlock, shot, reload, equip, empty, hit, kill, multikill, hurt, shieldBreak, explosion, ability, footstep, step3D, preloadAgentSamples, updateListener: updateListenerTracked, ui, plant, defuse, spikeBeep, round, matchEnd, announcer, agentVoice, setEnabled, toggle, setVolume, dispose,
+    unlock, shot, reload, equip, empty, hit, kill, multikill, hurt, shieldBreak, explosion, ability, footstep, step3D, jump, land, preloadAgentSamples, updateListener: updateListenerTracked, ui, plant, defuse, spikeBeep, round, matchEnd, announcer, agentVoice, setEnabled, toggle, setVolume, dispose,
     get enabled() { return enabled; }, get unlocked() { return unlocked; },
     get state() {
       return {

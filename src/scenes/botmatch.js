@@ -31,7 +31,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createCascade } from './cascade-runtime.js?v=156fce05';
 import { createValorFx } from './valorstrike-fx.js?v=18cf595b';
 import { SLOT_INFO, hasStatus, statusList, canUseSkills, moveSpeedMul, altModeFor } from '../agents/skills.js?v=b669b4bc';
-import { createAudio } from '../audio/audio.js?v=07b1d538';
+import { createAudio } from '../audio/audio.js?v=16c57301';
 import { drawWeaponIcon } from '../ui/weapon-icons.js?v=ea13e011';
 import { agentAvatarHTML, agentFullPath, agentIconPath } from '../ui/agent-portraits.js?v=af888040';
 import { saveGame } from '../core/save.js?v=49087fc8';
@@ -3340,7 +3340,11 @@ export async function buildBotmatch({ dom, save, params, renderer }) {
     if (canControl && !rooted) {
       const speedMul = a.skillState ? moveSpeedMul(a.skillState) : 1;
       controller.adsHeld = !!state.adsHeld;
+      const wasGrounded = controller.grounded, preVy = controller.vel.y;
       controller.update(dt * speedMul);
+      // S16.96：官方起跳/落地采样（仅人类第一人称）
+      if (wasGrounded && !controller.grounded && controller.vel.y > 0) audio.jump();
+      else if (!wasGrounded && controller.grounded) audio.land({ loud: Math.max(0.55, Math.min(1.15, 0.55 + Math.abs(preVy) * 0.04)) });
       // 技能屏障墙（贤者玉城等）对第一人称控制器同样生效，不能直接穿墙
       if (ai.worldEffects && ai.worldEffects.length) {
         const probe = { pos: { x: controller.pos.x, y: controller.pos.y, z: controller.pos.z }, alive: true };
