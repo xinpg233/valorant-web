@@ -714,7 +714,8 @@ export function createShell(save) {
         goBtn.dataset.busy = '1';
         audio.unlock(); audio.ui('buy');
         if (statusEl) statusEl.textContent = '正在进入对局 · ENTERING';
-        if (tip) tip.textContent = '首次进入需加载地图资源，请稍候…';
+        el.querySelector('.load-progline')?.classList.add('entering');
+        if (tip) tip.textContent = '首次进入需加载官方地图资源（约 10~20 秒），请稍候…';
         // S14：外壳 → 真实对局接线（地图 / 特工 / 难度 / 极速短局参数透传；AI 模拟/人类第一人称由 botmatch 场景接管）
         const q = new URLSearchParams();
         q.set('dev', 'botmatch');

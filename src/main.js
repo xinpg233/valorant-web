@@ -13,7 +13,7 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { createLoop } from './core/loop.js?v=90870a02';
 import { loadSave } from './core/save.js?v=49087fc8';
 import { registerAppNav } from './core/app-nav.js?v=5e27eeee';
-import { createShell } from './ui/shell.js?v=d7fb1718';
+import { createShell } from './ui/shell.js?v=9fb5dce4';
 import { buildDemoScene } from './render/demo-scene.js?v=d62ad15e';
 
 const rawParams = new URLSearchParams(location.search);
@@ -125,18 +125,27 @@ async function mountBotmatch(q) {
     const { preloadOfficialModels } = await import('./agents/official-models.js?v=e566c3ec');
     const { preloadOfficialFP } = await import('./weapons/official-fp.js?v=c51a9308');
     // S16.70：只预载本局登场的 10 名特工（+ 玩家指定特工），不再一次拉全部 30 个 57MB 模型
-    // S16.89 进门加速：只预载玩家 + 常见 4 名队友模型，最多等 3.5 秒；其余特工进对局后懒加载，避免加载页长时间卡住
+    // S16.89 进门加速：首次进入只等玩家第一人称手臂+标配（最多 1.5 秒），特工模型/近战改到进场后空闲再预热，
+    // 避免 4 个 5~7MB 特工 GLB 和 28MB 官方地图抢带宽导致加载页长时间 100% 卡住
     const roster = ['jett', 'sage', 'sova', 'phoenix'];
     const reqA = (q.get('agent') || '').trim();
     if (reqA && !roster.includes(reqA)) roster.push(reqA);
     const fpAgent = reqA || 'sage';
-    const fpJob = Promise.all([preloadOfficialFP(fpAgent, 'classic'), preloadOfficialFP(fpAgent, 'knife')]).catch(() => {});
-    await Promise.race([Promise.all([preloadOfficialModels(roster), fpJob]), new Promise(r => setTimeout(r, 3500))]);
+    const fpJob = preloadOfficialFP(fpAgent, 'classic').catch(() => {});
+    await Promise.race([fpJob, new Promise(r => setTimeout(r, 1500))]);
   } catch (e) { console.warn('[preload official]', e); }
   const { buildBotmatch } = await import('./scenes/botmatch.js?v=89238057');
   botmatch = await buildBotmatch({ dom, save, params: q, renderer });
   activateView('botmatch', botmatch.scene, botmatch.camera);
   if (window.__game) window.__game.botmatch = botmatch.api;
+  // 进场后再空闲预热其余官方特工 / 近战，不与首次地图加载抢带宽
+  setTimeout(() => {
+    try {
+      if (!botmatch) return;
+      preloadOfficialModels(roster).catch(() => {});
+      preloadOfficialFP((q.get('agent') || 'sage'), 'knife').catch(() => {});
+    } catch (_) {}
+  }, 4500);
   // S16.89 卡死修复：绝不在加载页同步编译 220 万面场景；先进入对局，再异步并行编译着色器（compileAsync 不阻塞主线程）
   if (q.get('norender') !== '1' && botmatch) {
     setTimeout(() => {

@@ -2356,3 +2356,10 @@ body.vw-grain::after { content: ''; position: fixed; inset: 0; z-index: 9998; po
   .found-actions .btn { height: 38px; min-width: 0; flex: 1; max-width: 150px; padding: 0 10px; font-size: 11px; letter-spacing: 2px; }
   .found-hint { font-size: 7px; line-height: 1.4; letter-spacing: .5px; }
 }
+
+
+/* S16.89：进入对局期间加载条持续流动，避免 100% 时看起来卡死 */
+.load-progline.entering .load-bar i { background: linear-gradient(90deg,#ff4655,#ff8c9a,#ff4655); background-size: 200% 100%; animation: loadbar-flow 1.1s linear infinite; width: 100% !important; }
+@keyframes loadbar-flow { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+.load-progline.entering > span::after { content: ' ⏳'; display: inline-block; animation: loadhour-turn 1.2s linear infinite; }
+@keyframes loadhour-turn { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
