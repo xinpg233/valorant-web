@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+<meta http-equiv="Pragma" content="no-cache" />
+<meta name="application-name" content="瓦罗紫特" />
+<meta property="og:title" content="瓦罗紫特" />
+<meta property="og:site_name" content="瓦罗紫特" />
+<meta name="description" content="瓦罗紫特 ——《无畏契约》同人网页复刻（three.js），非官方粉丝作品。" />
+<title>瓦罗紫特</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%230f1923'/><path d='M3 3h4l3 6-3 4H3l3-4z' fill='%23ff4655'/></svg>" />
+<style>
+  html, body { margin: 0; height: 100%; background: #0f1923; overflow: hidden; }
+  canvas { display: block; }
+  #app { position: fixed; inset: 0; pointer-events: none; }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "./node_modules/three/build/three.module.js",
+    "three/addons/": "./node_modules/three/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="app"></div>
+<script>
+/* S16.78：先注册 Service Worker（同源子资源 503 自动重试，见 sw.js），就绪后再加载入口模块；
+   不支持 SW / file:// / 注册失败时立刻走原路径，不阻塞启动。 */
+(function () {
+  function boot() {
+    var l = document.createElement('link');
+    l.rel = 'stylesheet'; l.href = './src/ui/style.css?v=b03755b1';
+    document.head.appendChild(l);
+    var s = document.createElement('script');
+    s.type = 'module'; s.src = './src/main.js?v=2ab6c662';
+    document.body.appendChild(s);
+  }
+  if (!('serviceWorker' in navigator) || location.protocol === 'file:') { boot(); return; }
+  var done = false;
+  function proceed() { if (done) return; done = true; boot(); }
+  var timer = setTimeout(proceed, 2500);
+  navigator.serviceWorker.register('./sw.js', { scope: './' }).then(function () {
+    return navigator.serviceWorker.ready;
+  }).then(function () {
+    if (navigator.serviceWorker.controller) { clearTimeout(timer); proceed(); return; }
+    var t2 = setTimeout(function () { clearTimeout(timer); proceed(); }, 1500);
+    navigator.serviceWorker.addEventListener('controllerchange', function () { clearTimeout(t2); clearTimeout(timer); proceed(); }, { once: true });
+  }).catch(function () { clearTimeout(timer); proceed(); });
+})();
+</script>
+</body>
+</html>
