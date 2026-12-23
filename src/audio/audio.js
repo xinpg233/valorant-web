@@ -526,6 +526,9 @@ export function createAudio(opts = {}) {
     if (weaponId === 'knife' || weaponId === 'melee') {
       const ee = audioBuffers.get('official/exo_equip');
       if (ee && playDecoded('official/exo_equip', { dest: sfx, gain: ee.norm * 0.66, rate: 1 })) { officialStats.melee++; return true; }
+      // S16.94：镭切官方出鞘采样未就绪时催加载，绝不回退成步枪上膛声
+      if (!loading.has('official/exo_equip') && !failedLoads.has('official/exo_equip')) loadDecoded('official/exo_equip');
+      return false;
     }
     if (playMiscSample('equip_rifle', 0.62, 1)) return true;
     noiseAt(c, sfx, c.currentTime, { dur: 0.07, f: 2200, q: 1.6, peak: 0.16 });
@@ -600,10 +603,11 @@ export function createAudio(opts = {}) {
         const act = order.find(a => acts.includes(a)) || acts[0];
         const akey = 'official/' + slug + '_' + slot + '_' + act;
         const ent = audioBuffers.get(akey);
-        if (ent && playDecoded(akey, { dest: out, gain: ent.norm * 0.58, rate: 0.97 + Math.random() * 0.06, durCap: 2.4 })) {
+        if (ent && playDecoded(akey, { dest: out, gain: ent.norm * 0.58, rate: 0.985 + Math.random() * 0.03, durCap: 2.4 })) {
           officialStats.ability++;
           return;
         }
+        if (!ent && !loading.has(akey) && !failedLoads.has(akey)) loadDecoded(akey);
       }
     }
     if (k === 'smoke' || k === 'cloud' || k === 'smokescreen') {
@@ -684,7 +688,7 @@ export function createAudio(opts = {}) {
       if (list && list.length) {
         const key = 'footsteps/' + list[(Math.random() * list.length) | 0];
         const ent = audioBuffers.get(key);
-        if (ent && playDecoded(key, { dest: stepBus, gain: ent.norm * 0.42 * loud, rate: 0.94 + Math.random() * 0.12, durCap: 0.36 })) {
+        if (ent && playDecoded(key, { dest: stepBus, gain: ent.norm * 0.42 * loud, rate: 0.985 + Math.random() * 0.03, durCap: 0.36 })) {
           officialStats.footstep++;
           return;
         }
@@ -713,7 +717,7 @@ export function createAudio(opts = {}) {
       if (list && list.length) {
         const key = 'footsteps/' + list[(Math.random() * list.length) | 0];
         const ent = audioBuffers.get(key);
-        if (ent && playDecoded(key, { dest: out, gain: ent.norm * 0.54, rate: 0.93 + Math.random() * 0.14, durCap: 0.38 })) {
+        if (ent && playDecoded(key, { dest: out, gain: ent.norm * 0.54, rate: 0.985 + Math.random() * 0.03, durCap: 0.38 })) {
           officialStats.footstep++;
           return;
         }

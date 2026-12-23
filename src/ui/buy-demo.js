@@ -3,7 +3,7 @@
 //       护甲 HUD（含再生甲恢复）；F 拾取/切换地面掉落武器；1/2/3 切换主武器/佩枪/近战；购买阶段禁止开火。
 import { createMatch } from '../core/match.js?v=f86f40a9';
 import { createEconomy } from '../core/economy.js?v=cb3bdc8a';
-import { createBuyMenu } from './buy-menu.js?v=aa1f7351';
+import { createBuyMenu } from './buy-menu.js?v=425b93fd';
 import { getWeapon, ARMORS } from '../data/weapons.js?v=26236046';
 
 const BUY_ZONE = { minZ: 5.25, maxZ: 11.0, halfW: 5.4 };
