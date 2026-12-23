@@ -19,12 +19,12 @@ const TEX = {
 export const EXO_SWIPE_DEFS = {
   // S16.88：官方 Swipe GLB 自带官方相机空间的米制构图（C_01 宽 3.4m / D_01 斜跨 2m）。这里把网格绕自身中心归一化，
   // 再用 k（缩放）与 pos（相机空间中心点）摆回官方展示片 9.18~9.36s 的全屏构图，动态缩放围绕中心不改变景深。
-  light1: { model: 'Melee_Hypedragon_Hologram_Swipe_D_01', life: 0.40, pos: [0.06, -0.03, -1.56], rot: [0.00, 0.02, 0.00], k: 1.56, flipX: false },
-  light2: { model: 'Melee_Hypedragon_Hologram_Swipe_C_01', life: 0.42, pos: [0.08, -0.14, -1.78], rot: [0.00, 0.01, -0.035], k: 1.30, flipX: false },
-  light3: { model: 'Melee_Hypedragon_Hologram_Swipe_D_01', life: 0.40, pos: [-0.04, -0.03, -1.56], rot: [0.00, 0.02, 0.00], k: 1.56, flipX: true },
-  light4: { model: 'Melee_Hypedragon_Hologram_Swipe_C_01', life: 0.42, pos: [0.07, -0.10, -1.78], rot: [0.00, 0.01, 0.035], k: 1.30, flipX: true },
-  heavy: { model: 'Melee_Hypedragon_Hologram_Alt_F_01', life: 0.56, pos: [0.02, -0.04, -1.72], rot: [0.00, 0.00, 0.00], k: 1.42, glowBoost: 1.45 },
-  equip: { model: 'Melee_Hologram_Equip_B_01', life: 0.34, pos: [0.28, -0.22, -1.9], rot: [0.10, 0.12, 0.0], k: 0.78 },
+  light1: { model: 'Melee_Hypedragon_Hologram_Swipe_D_01', life: 0.30, pos: [0.06, -0.03, -1.56], rot: [0.00, 0.02, 0.00], k: 1.56, flipX: false },
+  light2: { model: 'Melee_Hypedragon_Hologram_Swipe_C_01', life: 0.30, pos: [0.08, -0.14, -1.78], rot: [0.00, 0.01, -0.035], k: 1.30, flipX: false },
+  light3: { model: 'Melee_Hypedragon_Hologram_Swipe_D_01', life: 0.30, pos: [-0.04, -0.03, -1.56], rot: [0.00, 0.02, 0.00], k: 1.56, flipX: true },
+  light4: { model: 'Melee_Hypedragon_Hologram_Swipe_C_01', life: 0.30, pos: [0.07, -0.10, -1.78], rot: [0.00, 0.01, 0.035], k: 1.30, flipX: true },
+  heavy: { model: 'Melee_Hypedragon_Hologram_Alt_F_01', life: 0.28, pos: [0.02, -0.04, -1.72], rot: [0.00, 0.00, 0.00], k: 1.42, glowBoost: 1.45 },
+  equip: { model: 'Melee_Hologram_Equip_B_01', life: 0.54, pos: [0.28, -0.22, -1.9], rot: [0.10, 0.12, 0.0], k: 0.78 },
 };
 
 function makeSwipeMaterial(tex, mode) {

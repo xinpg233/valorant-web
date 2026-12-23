@@ -4,12 +4,12 @@
  *       带内容哈希 ?v=hash 的 JS/CSS 与普通 JS/CSS 成功后写入 Cache，重试仍失败时回退缓存；
  *       HTML 导航请求不拦截，避免影响入口更新。
  */
-const CACHE = 'wz-runtime-v2';
+const CACHE = 'wz-runtime-v3';
 const RETRYABLE = new Set([408, 425, 429, 500, 502, 503, 504]);
 
 self.addEventListener('install', () => { self.skipWaiting(); });
 self.addEventListener('activate', (e) => {
-  // S16.87：升级到 v2 时清掉旧缓存（旧缓存 cache-first 导致用户一直看到老 UI / 老特效）
+  // S16.89：升级到 v3 时清掉旧缓存（v2 残留旧资源导致卡加载 / 旧 UI）
   e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 

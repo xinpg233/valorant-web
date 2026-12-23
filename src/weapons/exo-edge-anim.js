@@ -7,6 +7,16 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const DATA_URL = 'assets/weapons/official/animations/EXO_Hologram_1P.json';
 const CLIP_NAMES = ['idle', 'Attack1', 'Attack2', 'Attack3', 'Attack4', 'AttackAlt', 'EquipLv1', 'EquipLv2', 'InspectLv1', 'InspectLv2'];
+// S16.89 官方实战剪辑窗口（对齐 Riot 官方第一人称实机节奏；不再把 3.1s 源剪辑按 1:1 慢放 3 秒）：
+//  轻击：Attack1~4 只取官方前 0.62s 挥砍段，游戏内 0.46s 播完（与官方轻击 0.5s 节奏一致）；官方刀光在剪辑 0.02~0.42s 亮起
+//  重击：AttackAlt 取官方 0~2.99s，游戏内 1.42s 播完；官方刀光在剪辑 1.30~1.84s（下劈命中段）亮起
+//  切刀：EquipLv2 完整官方 1.383s；官方刀光在剪辑 0.20~0.74s（全息刃展开段）亮起
+const ATTACK_SPEC = {
+  light: { end: 0.62, dur: 0.46, vfxStart: 0.02, vfxEnd: 0.42 },
+  heavy: { end: 2.99, dur: 1.42, vfxStart: 1.30, vfxEnd: 1.84 },
+  equip: { end: 1.383, dur: 1.383, vfxStart: 0.20, vfxEnd: 0.74 },
+};
+const CLIP_KIND = { Attack1: 'light1', Attack2: 'light2', Attack3: 'light3', Attack4: 'light4', AttackAlt: 'heavy', EquipLv2: 'equip' };
 let _dataPromise = null;
 
 function decodeF32(b64) {
@@ -140,7 +150,8 @@ export function createExoRig({ sc, weapon, data, trailTrigger }) {
 
   let mode = 'idle';
   let clipName = 'idle';
-  let t = 0, dur = 0;
+  let t = 0, dur = 0, rate = 1;
+  let vfxStart = 0, vfxEnd = 0, vfxFired = false;
   let comboIdx = 0;
   let debug = null;
   let heat = 0;
@@ -160,9 +171,16 @@ export function createExoRig({ sc, weapon, data, trailTrigger }) {
     }
   }
 
-  function startClip(name) {
+  function startClip(name, spec) {
     if (!data.clips[name]) return false;
-    clipName = name; mode = name === 'idle' ? 'idle' : 'action'; t = 0; dur = data.clips[name].duration || 0;
+    clipName = name; mode = name === 'idle' ? 'idle' : 'action'; t = 0;
+    const full = data.clips[name].duration || 0;
+    const sp = spec || null;
+    dur = sp ? (sp.end || full) : full;
+    rate = sp && sp.dur > 0 ? dur / sp.dur : 1;
+    vfxStart = sp ? (sp.vfxStart || 0) : 0;
+    vfxEnd = sp ? (sp.vfxEnd || 0) : 0;
+    vfxFired = false;
     peaks.length = 0;
     const pl = (data.meta[name] && data.meta[name].peaks) || [];
     for (const p of pl) peaks.push(p);
@@ -170,12 +188,12 @@ export function createExoRig({ sc, weapon, data, trailTrigger }) {
     return true;
   }
 
-  function enterEquip() { startClip('EquipLv2'); }
+  function enterEquip() { startClip('EquipLv2', ATTACK_SPEC.equip); }
   function startAttack(heavy = false) {
-    if (heavy) { startClip('AttackAlt'); }
+    if (heavy) { startClip('AttackAlt', ATTACK_SPEC.heavy); }
     else {
       const order = ['Attack1', 'Attack2', 'Attack3', 'Attack4'];
-      startClip(order[comboIdx % order.length]); comboIdx = (comboIdx + 1) % order.length;
+      startClip(order[comboIdx % order.length], ATTACK_SPEC.light); comboIdx = (comboIdx + 1) % order.length;
     }
     heat = 1;
   }
@@ -187,21 +205,21 @@ export function createExoRig({ sc, weapon, data, trailTrigger }) {
       return;
     }
     if (mode !== 'idle') {
-      t += dt;
-      const c = data.clips[clipName];
-      // 官方刀光触发：在官方 MasterWeapon 轨迹的速度峰前 trailDelay 触发
-      while (peakIdx < peaks.length && t >= peaks[peakIdx].time - peakDelay) {
-        if (trailTrigger) trailTrigger(clipName === 'AttackAlt', clipName === 'AttackAlt' ? 'heavy' : 'light' + ((comboIdx + 3) % 4 + 1));
-        peakIdx++;
+      const prevT = t;
+      t += dt * rate;
+      // 官方刀光与官方动作严格同帧：到官方剪辑的挥砍窗口起点才触发对应官方 Swipe
+      if (!vfxFired && vfxStart > 0 && prevT < vfxStart && t >= vfxStart) {
+        vfxFired = true;
+        if (trailTrigger) trailTrigger(clipName === 'AttackAlt', CLIP_KIND[clipName] || 'light1');
       }
       const tt = Math.min(t, dur);
       applyClip(clipName, tt);
-      // heat 由官方剪辑中的挥刀峰驱动：靠近峰时亮，远离衰减
-      let nearest = 99;
-      for (const p of peaks) nearest = Math.min(nearest, Math.abs(tt - p.time));
-      const target = Math.max(0, 1 - nearest / 0.28);
+      // heat 由同一段官方挥砍窗口驱动：靠近命中段亮，远离衰减
+      const mid = (vfxStart + vfxEnd) * 0.5;
+      const half = Math.max(0.08, (vfxEnd - vfxStart) * 0.5 + 0.12);
+      const target = vfxEnd > vfxStart ? Math.max(0, 1 - Math.abs(tt - mid) / half) : 0;
       heat = Math.max(heat * Math.max(0, 1 - dt * 2.2), target);
-      if (t >= dur) { mode = 'idle'; clipName = 'idle'; t = 0; applyClip('idle', 0); heat = 0; }
+      if (t >= dur) { mode = 'idle'; clipName = 'idle'; t = 0; dur = 0; rate = 1; vfxStart = 0; vfxEnd = 0; vfxFired = false; applyClip('idle', 0); heat = 0; }
     } else {
       applyClip('idle', 0);
       heat = Math.max(0, heat - dt * 2.5);

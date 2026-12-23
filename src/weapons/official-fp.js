@@ -7,8 +7,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
-import { createExoRig, loadExoOfficialData, loadOfficialHologramWeapon } from './exo-edge-anim.js?v=a4ef0a5d';
-import { createExoSwipeFX } from './exo-swipe-fx.js?v=48959d30';
+import { createExoRig, loadExoOfficialData, loadOfficialHologramWeapon } from './exo-edge-anim.js?v=4ca57044';
+import { createExoSwipeFX } from './exo-swipe-fx.js?v=a70f8a12';
 
 export const FP_GUN_BY_WEAPON = {
   classic: 'Classic', shorty: 'Shorty', frenzy: 'Frenzy', ghost: 'Ghost', tracer: 'Bandit', sheriff: 'Sheriff',
@@ -514,6 +514,7 @@ export async function createOfficialFP(agentId, weaponId, envTex = null) {
 
   let current = '';
   let oneShotLeft = 0;
+  let swipeHideBlade = false;
   let energyKick = 0;
   let attackIdx = 0;
   let trailT = 0, trailDur = 0, trailDelay = 0, trailRoll = 0, trailDir = 1, trailBaseS = 0.9, trailWarm = false, trailKind = 'light1';
@@ -553,7 +554,7 @@ export async function createOfficialFP(agentId, weaponId, envTex = null) {
     setActions(role, { immediate, armRate: idleState.armRate, gunRate: idleState.gunRate });
   }
   function enterEquip(duration = 0.6) {
-    if (exo) { exo.enterEquip(); if (leiqie) leiqie.visible = true; try { if (swipes) swipes.trigger('equip'); } catch (_) {} return; }
+    if (exo) { exo.enterEquip(); if (leiqie) leiqie.visible = true; return; }
     const st = states.Equip;
     if (!st) { playIdle(); return; }
     const d = Math.max(0.18, duration || st.seqDur || 0.6);
@@ -603,8 +604,15 @@ export async function createOfficialFP(agentId, weaponId, envTex = null) {
   };
   // S16.81 EX.O 满级动作配套刀光：每套动作的延迟/弧向/大小都不同（横斩横弧、竖劈竖弧）
   function startTrailKind(heavy, kind = 'light1') {
+    energyKick = 1;
+    // S16.89：官方动作播到挥砍帧时直接触发同段官方 Swipe 刀光（由 exo 官方剪辑窗口驱动）
+    if (swipes) {
+      try { swipes.trigger(heavy ? 'heavy' : kind); } catch (_) {}
+      swipeHideBlade = kind !== 'equip';
+      return;
+    }
     if (!trail) return;
-    if (trail.isOfficialRibbon) { trailKind = kind; trail.start(heavy ? 'heavy' : kind); energyKick = 1; return; }
+    if (trail.isOfficialRibbon) { trailKind = kind; trail.start(heavy ? 'heavy' : kind); return; }
     trailKind = kind;
     const conf = {
       equip:  { delay: 0.10, dur: 0.24, roll: -0.50, scale: 0.86, dir: 1 },
@@ -639,13 +647,8 @@ export async function createOfficialFP(agentId, weaponId, envTex = null) {
   }
   function attack(heavy = false, combo = attackIdx) {
     if (exo) {
+      // S16.89：只启动官方整段动作；官方刀光与隐藏刀身在 exo 播到官方挥砍帧时同帧触发（不再一按下就脱节弹刀光）
       exo.startAttack(heavy);
-      // S16.85：官方 Attack1→4 / AttackAlt 一按下立刻触发对应的官方刀光（不再等速度峰，连点也能看到完整挥砍特效）
-      const kind = heavy ? 'heavy' : ({ Attack1: 'light1', Attack2: 'light2', Attack3: 'light3', Attack4: 'light4' }[exo.clip] || 'light1');
-      // S16.88：挥砍瞬间隐藏实体刀身（只保留官方全息刀光 + 双手，和官方实战一致）
-      if (leiqie) leiqie.visible = false;
-      try { if (swipes) swipes.trigger(kind); } catch (_) {}
-      energyKick = 1;
       oneShotLeft = 0;
       return;
     }
@@ -749,8 +752,9 @@ export async function createOfficialFP(agentId, weaponId, envTex = null) {
       updateTrailAndEnergy(dt);
       if (swipes) {
         try { swipes.update(dt); } catch (_) {}
-        // 官方刀光播放期间隐藏实体刀身，刀光结束/待机后恢复显示
-        if (leiqie) leiqie.visible = !swipes.active;
+        // 仅攻击的官方刀光期间隐藏实体刀身（切刀扫描展开不隐藏），刀光结束立即恢复
+        if (!swipes.active) swipeHideBlade = false;
+        if (leiqie) leiqie.visible = !(swipeHideBlade && swipes.active);
       }
       return;
     }

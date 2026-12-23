@@ -686,6 +686,8 @@ export function createShell(save) {
 
     if (name === 'loading') {
       const fill = $('#load-fill', el), tip = $('#load-tip', el), goBtn = $('#load-go', el), pctEl = $('#load-pct', el);
+      const statusEl = el.querySelector('.load-progline span');
+      const actionsEl = el.querySelector('.load-actions');
       const tips = ['爆能器已部署后，守住 45 秒即可获胜。', '静步（Shift）可消除脚步声并降低移动散布。', '半拆 3.5 秒后松手，进度会在 4 秒内保留。', '加时赛每回合发放 5000 经济。'];
       let p = 0;
       let autoStarted = false;
@@ -693,6 +695,7 @@ export function createShell(save) {
         if (autoStarted || !goBtn.isConnected) return;
         autoStarted = true;
         goBtn.disabled = false; goBtn.textContent = '开始对局';
+        if (statusEl) statusEl.textContent = '正在进入对局 · ENTERING';
         // S16.86：加载完成自动进入对局，不再让玩家在加载页确认（去掉 开始对局/返回大厅/主菜单 按钮）
         setTimeout(() => { if (goBtn.isConnected) goBtn.click(); }, 320);
       };
@@ -706,8 +709,12 @@ export function createShell(save) {
           autoStart();
         }
       }, 60);
-      goBtn.addEventListener('click', () => {
+      goBtn.addEventListener('click', async () => {
+        if (goBtn.dataset.busy === '1') return;
+        goBtn.dataset.busy = '1';
         audio.unlock(); audio.ui('buy');
+        if (statusEl) statusEl.textContent = '正在进入对局 · ENTERING';
+        if (tip) tip.textContent = '首次进入需加载地图资源，请稍候…';
         // S14：外壳 → 真实对局接线（地图 / 特工 / 难度 / 极速短局参数透传；AI 模拟/人类第一人称由 botmatch 场景接管）
         const q = new URLSearchParams();
         q.set('dev', 'botmatch');
@@ -719,7 +726,16 @@ export function createShell(save) {
         if (state.mode === 'swift') q.set('short', '1');
         if (state.mode === 'tdm') q.set('mode', 'tdm');
         // S16.7：同一页面内切到对局场景（地址栏同步为 ?dev=botmatch&…，刷新可直达）
-        appNav.enterBotmatch(q);
+        try {
+          await appNav.enterBotmatch(q);
+        } catch (err) {
+          console.error('[enter match]', err);
+          goBtn.dataset.busy = '';
+          if (actionsEl) actionsEl.style.display = '';
+          goBtn.disabled = false; goBtn.textContent = '重试进入';
+          if (statusEl) statusEl.textContent = '进入失败 · RETRY';
+          if (tip) tip.textContent = '进入对局失败：' + ((err && err.message) || err || '未知错误') + '，点击上方按钮重试';
+        }
       });
     }
 

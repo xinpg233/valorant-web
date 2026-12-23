@@ -8,7 +8,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { WeaponViewModel, applyWeaponEnvironment } from '../weapons/weapon-model.js?v=cc644d4f';
-import { preloadOfficialFP } from '../weapons/official-fp.js?v=5f1ca135';
+import { preloadOfficialFP } from '../weapons/official-fp.js?v=c51a9308';
 import { createAudio } from '../audio/audio.js?v=f6dede6a';
 import { createBallistics } from './official-ballistics.js?v=dce8049b';
 import { createSkillSandbox, getAgentDef, getSkillsFor, SKILL_SLOTS } from './official-skills.js?v=31facab3';

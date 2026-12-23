@@ -13,7 +13,7 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { createLoop } from './core/loop.js?v=90870a02';
 import { loadSave } from './core/save.js?v=49087fc8';
 import { registerAppNav } from './core/app-nav.js?v=5e27eeee';
-import { createShell } from './ui/shell.js?v=39fdfcbc';
+import { createShell } from './ui/shell.js?v=d7fb1718';
 import { buildDemoScene } from './render/demo-scene.js?v=d62ad15e';
 
 const rawParams = new URLSearchParams(location.search);
@@ -104,7 +104,7 @@ function showShellView() {
 
 async function mountRange(q) {
   try {
-    const { preloadOfficialFP } = await import('./weapons/official-fp.js?v=5f1ca135');
+    const { preloadOfficialFP } = await import('./weapons/official-fp.js?v=c51a9308');
     const pw = (q.get('weapon') || 'vandal').trim() || 'vandal';
     await Promise.race([preloadOfficialFP('jett', pw), new Promise(r => setTimeout(r, 6000))]);
   } catch (e) { console.warn('[preload fp range]', e); }
@@ -123,25 +123,31 @@ async function mountBotmatch(q) {
   // S16.69 卡死修复：加载画面期间先把官方特工 GLB 与着色器全部预热好，避免对局中途异步换模型/首次编译触发整屏停顿
   try {
     const { preloadOfficialModels } = await import('./agents/official-models.js?v=e566c3ec');
-    const { preloadOfficialFP } = await import('./weapons/official-fp.js?v=5f1ca135');
+    const { preloadOfficialFP } = await import('./weapons/official-fp.js?v=c51a9308');
     // S16.70：只预载本局登场的 10 名特工（+ 玩家指定特工），不再一次拉全部 30 个 57MB 模型
-    const roster = ['sage', 'jett', 'sova', 'brimstone', 'phoenix', 'reyna', 'cypher', 'omen', 'raze', 'killjoy'];
+    // S16.89 进门加速：只预载玩家 + 常见 4 名队友模型，最多等 3.5 秒；其余特工进对局后懒加载，避免加载页长时间卡住
+    const roster = ['jett', 'sage', 'sova', 'phoenix'];
     const reqA = (q.get('agent') || '').trim();
     if (reqA && !roster.includes(reqA)) roster.push(reqA);
     const fpAgent = reqA || 'sage';
-    // S16.71：加载画面期间并行预取玩家官方第一人称手臂 + 初始标配手枪（+ 近战刀），进场即官方手臂/枪，无需等异步加载
     const fpJob = Promise.all([preloadOfficialFP(fpAgent, 'classic'), preloadOfficialFP(fpAgent, 'knife')]).catch(() => {});
-    await Promise.race([Promise.all([preloadOfficialModels(roster), fpJob]), new Promise(r => setTimeout(r, 10000))]);
+    await Promise.race([Promise.all([preloadOfficialModels(roster), fpJob]), new Promise(r => setTimeout(r, 3500))]);
   } catch (e) { console.warn('[preload official]', e); }
   const { buildBotmatch } = await import('./scenes/botmatch.js?v=89238057');
   botmatch = await buildBotmatch({ dom, save, params: q, renderer });
-  if (q.get('norender') !== '1') {
-    // 等官方模型在微任务里挂载完，再一次性预编译场景着色器（此时还在加载界面）
-    await new Promise(r => setTimeout(r, 0));
-    try { camera_or_botmatch_compile(botmatch); } catch (e) { console.warn('[compile]', e); }
-  }
   activateView('botmatch', botmatch.scene, botmatch.camera);
   if (window.__game) window.__game.botmatch = botmatch.api;
+  // S16.89 卡死修复：绝不在加载页同步编译 220 万面场景；先进入对局，再异步并行编译着色器（compileAsync 不阻塞主线程）
+  if (q.get('norender') !== '1' && botmatch) {
+    setTimeout(() => {
+      if (!botmatch) return;
+      try {
+        if (typeof renderer.compileAsync === 'function') {
+          renderer.compileAsync(botmatch.scene, botmatch.camera).catch(() => {});
+        }
+      } catch (_) {}
+    }, 60);
+  }
 }
 function camera_or_botmatch_compile(b) { renderer.compile(b.scene, b.camera); }
 
