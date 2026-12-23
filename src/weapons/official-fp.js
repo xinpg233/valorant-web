@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import { createExoRig, loadExoOfficialData, loadOfficialHologramWeapon } from './exo-edge-anim.js?v=a4ef0a5d';
-import { createExoSwipeFX } from './exo-swipe-fx.js?v=7c64897d';
+import { createExoSwipeFX } from './exo-swipe-fx.js?v=48959d30';
 
 export const FP_GUN_BY_WEAPON = {
   classic: 'Classic', shorty: 'Shorty', frenzy: 'Frenzy', ghost: 'Ghost', tracer: 'Bandit', sheriff: 'Sheriff',
@@ -401,10 +401,9 @@ export async function createOfficialFP(agentId, weaponId, envTex = null) {
     leiqie = holoWeapon || buildLeiqieKatana(envTex);
     leiqie.name = 'leiqie-exo-edge';
     ws.add(leiqie);
-    // S16.83：官方武器 GLB 接入后，刀光改用官方刀身轨迹采样残影带（不再用自绘月牙）
-    trail = holoWeapon ? buildOfficialBladeRibbon() : buildSlashTrail();
-    // S16.85：官方 Swipe 刀光网格 + 官方 TrailLight 遮罩（整套官方挥砍特效）
+    // S16.88：官方 GLB 接入后只用官方 Swipe 刀光网格（不再叠加自研细月牙残影带，避免非官方观感）
     swipes = holoWeapon ? createExoSwipeFX() : null;
+    trail = holoWeapon ? null : buildSlashTrail();
   } else {
     ws = cloneSkeleton(weaponGltf.scene);
     // 武器附件：FPExclusiveObjects（备用弹匣等）默认隐藏；Constraints 把独立弹匣/瞄具等静态件挂到武器骨骼上，随官方换弹/开火动画运动
@@ -554,7 +553,7 @@ export async function createOfficialFP(agentId, weaponId, envTex = null) {
     setActions(role, { immediate, armRate: idleState.armRate, gunRate: idleState.gunRate });
   }
   function enterEquip(duration = 0.6) {
-    if (exo) { exo.enterEquip(); try { if (swipes) swipes.trigger('equip'); } catch (_) {} return; }
+    if (exo) { exo.enterEquip(); if (leiqie) leiqie.visible = true; try { if (swipes) swipes.trigger('equip'); } catch (_) {} return; }
     const st = states.Equip;
     if (!st) { playIdle(); return; }
     const d = Math.max(0.18, duration || st.seqDur || 0.6);
@@ -643,8 +642,9 @@ export async function createOfficialFP(agentId, weaponId, envTex = null) {
       exo.startAttack(heavy);
       // S16.85：官方 Attack1→4 / AttackAlt 一按下立刻触发对应的官方刀光（不再等速度峰，连点也能看到完整挥砍特效）
       const kind = heavy ? 'heavy' : ({ Attack1: 'light1', Attack2: 'light2', Attack3: 'light3', Attack4: 'light4' }[exo.clip] || 'light1');
+      // S16.88：挥砍瞬间隐藏实体刀身（只保留官方全息刀光 + 双手，和官方实战一致）
+      if (leiqie) leiqie.visible = false;
       try { if (swipes) swipes.trigger(kind); } catch (_) {}
-      try { if (trail && trail.isOfficialRibbon) trail.start(kind); } catch (_) {}
       energyKick = 1;
       oneShotLeft = 0;
       return;
@@ -747,7 +747,11 @@ export async function createOfficialFP(agentId, weaponId, envTex = null) {
       am.update(dt);          // 无激活 action（官方数据直接写骨骼）
       exo.update(dt);         // 官方 Hologram 1P 官方剪辑
       updateTrailAndEnergy(dt);
-      if (swipes) { try { swipes.update(dt); } catch (_) {} }
+      if (swipes) {
+        try { swipes.update(dt); } catch (_) {}
+        // 官方刀光播放期间隐藏实体刀身，刀光结束/待机后恢复显示
+        if (leiqie) leiqie.visible = !swipes.active;
+      }
       return;
     }
     if (oneShotLeft > 0) {

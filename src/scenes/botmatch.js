@@ -1609,6 +1609,9 @@ export async function buildBotmatch({ dom, save, params, renderer }) {
   const escLeaveModal = $('esc-leave-confirm'), escSurrenderModal = $('esc-surrender-confirm'), escInfoModal = $('esc-info-modal');
   const escInfoTitle = $('esc-info-title'), escInfoBody = $('esc-info-body'), escToastEl = $('esc-toast');
   let pauseOpen = false, escTab = 'match', escToastTimer = 0;
+  // S16.88：ESC 防抖与指针锁抑制——解决 Esc 关暂停菜单后立刻被 pointerlockchange/同一次按键弹回、一直关不掉的问题
+  let escOpenedAt = 0, escSuppressLockUntil = 0;
+  const escNow = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
   const escBlocked = new Map(), escComm = new Map(), escVol = new Map();
   let muteEnemyChat = !!(save && save.settings && save.settings.muteEnemyText);
 
@@ -1777,6 +1780,7 @@ export async function buildBotmatch({ dom, save, params, renderer }) {
     if (!humanMode || state.endShown) return false;
     if (pauseOpen) return true;
     pauseOpen = true;
+    escOpenedAt = escNow();
     state.paused = true;
     state.fireHeld = false; state.adsHeld = false;
     try { controller.resetTouch(); } catch (_) {}
@@ -1796,14 +1800,17 @@ export async function buildBotmatch({ dom, save, params, renderer }) {
     if (document.pointerLockElement === dom) { try { document.exitPointerLock(); } catch (_) {} }
     return true;
   }
-  function closePauseMenu(relock = true) {
+  function closePauseMenu(relock = true, fromEsc = false) {
     if (!pauseOpen) return;
     pauseOpen = false;
     escHideModals();
     if (escToastEl) escToastEl.classList.add('bm-hide');
     pmRoot.classList.add('bm-hide');
     state.paused = false;
-    if (relock && humanMode && !state.endShown && !touchUI) {
+    // S16.88：关闭后短时间内禁止 pointerlockchange 再次弹暂停；Esc 关闭时不立刻重新请求鼠标锁
+    // （浏览器在 Esc 退出指针锁后约 1s 内会拒绝重新锁定，立刻请求失败/回弹会让菜单像“关不掉一直跳”）
+    escSuppressLockUntil = escNow() + (fromEsc ? 520 : 260);
+    if (relock && !fromEsc && humanMode && !state.endShown && !touchUI) {
       requestPointerLockRaw(dom);
     } else if (humanMode && !touchUI) el.hint.style.opacity = state.locked ? '0' : '1';
   }
@@ -2093,7 +2100,8 @@ export async function buildBotmatch({ dom, save, params, renderer }) {
       state.fireHeld = false; state.adsHeld = false;
       if (humanMode && humanActor?.alive && !isSpectating()) el.hint.style.opacity = '1';
       // 玩家按 Esc 解锁指针（浏览器不允许拦截）→ 弹出暂停菜单；购买/结算界面除外
-      if (humanMode && !sim && !state.endShown && !(buyMenu && buyMenu.isOpen) && !pauseOpen) openPauseMenu();
+      // S16.88：刚关闭菜单/程序化解锁的抑制窗口内不再弹回，避免暂停页反复跳出来关不掉
+      if (humanMode && !sim && !state.endShown && !(buyMenu && buyMenu.isOpen) && !pauseOpen && escNow() >= escSuppressLockUntil) openPauseMenu();
     }
   }
   function onMouseDown(e) {
@@ -2263,13 +2271,19 @@ export async function buildBotmatch({ dom, save, params, renderer }) {
       else return;
     }
     if (e.code === 'Escape') {
+      if (e.repeat) { e.preventDefault(); return; }
       if (state.endShown) {
         if (el.end.classList.contains('stage-summary')) { e.preventDefault(); backToShowcase(); }
         return;
       }
       e.preventDefault();
-      if (escKeyBack()) return;
-      if (pauseOpen) closePauseMenu(); else openPauseMenu();
+      if (pauseOpen) {
+        const anyModal = [escGearPop, escLeaveModal, escSurrenderModal, escInfoModal].some(m => m && !m.classList.contains('bm-hide'));
+        // 同一次 Esc 刚从指针锁解锁并弹出暂停页时，浏览器可能继续派发 keydown，忽略它避免立刻又被关掉/弹回
+        if (!anyModal && escNow() - escOpenedAt < 200) return;
+        if (escKeyBack()) return;
+        closePauseMenu(false, true);   // Esc 关闭菜单：不立刻回锁，点击画面后再锁定鼠标
+      } else openPauseMenu();
       return;
     }
     if (pauseOpen) return;
