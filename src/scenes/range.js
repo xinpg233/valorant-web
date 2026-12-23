@@ -11,12 +11,12 @@ import { toon } from '../render/toon.js?v=65909318';
 import { WeaponSystem, effectiveFireMode } from '../weapons/fire.js?v=1646554e';
 import { WeaponViewModel, createWeaponModel, applyWeaponEnvironment } from '../weapons/weapon-model.js?v=049f9e06';
 import { TargetDummy, hitscanShot } from '../core/combat.js?v=25c28f74';
-import { buildRangeRoom, buildDummyMesh, RANGE_ROOM } from '../scenes/range-env.js?v=5da59d28';
+import { buildRangeRoom, buildDummyMesh, RANGE_ROOM } from '../scenes/range-env.js?v=837a0020';
 import { isTouchDevice } from '../core/device.js?v=27497164';
 import { createTouchControls } from '../ui/touch-controls.js?v=7f8d1cc4';
 import { applyCrosshair, crosshairStyle } from '../ui/crosshair.js?v=01da1306';
 import { getTouch } from '../ui/touch-layout.js?v=addb4d65';
-import { createAudio } from '../audio/audio.js?v=9716b630';
+import { createAudio } from '../audio/audio.js?v=9f2d953b';
 
 const DEG2RAD = Math.PI / 180;
 const RAD2DEG = 180 / Math.PI;

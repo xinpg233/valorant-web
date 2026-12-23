@@ -13,7 +13,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { getAgent } from '../data/agents.js?v=8873bf1a';
 import { addOutline } from '../render/toon.js?v=65909318';
 import { PROFILES, buildGun } from './agent-model.js?v=a0f94f79';
-import { supportsOfficialModel, loadOfficialAvatar } from './official-models.js?v=f1c5b707';
+import { supportsOfficialModel, loadOfficialAvatar } from './official-models.js?v=ed912a8a';
 
 const V3 = THREE.Vector3, Q = THREE.Quaternion, E = THREE.Euler;
 

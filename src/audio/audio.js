@@ -505,24 +505,20 @@ export function createAudio(opts = {}) {
     const t0 = c.currentTime;
     const wid = typeof weapon === 'string' ? weapon : (weapon && weapon.id) || null;
     const slot = wid ? WEAPON_AUDIO_SLOT[wid] : null;
-    let officialReload = false;
+    // S16.93：官方换弹采样本身已是完整音色。旧版在其上又叠泛用 reload_rifle、合成卡榫，
+    // 还按 2.2/dur 变速导致跑调——三层叠一起就是"换弹声又怪又响"。
+    // 现在官方采样原速原调单独播放；只有官方换弹不可用时才回退泛用采样/合成。
     if (slot) {
       const rk = 'official/' + slot + '_reload'; const rent = audioBuffers.get(rk);
       if (rent) {
-        officialReload = playDecoded(rk, { dest: sfx, gain: rent.norm * 0.78, rate: clamp(2.2 / Math.max(1.1, dur), 0.8, 1.2) });
-        if (officialReload) officialStats.reload++;
+        if (playDecoded(rk, { dest: sfx, gain: rent.norm * 0.86, rate: 1 })) { officialStats.reload++; return; }
+      } else if (!loading.has(rk) && !failedLoads.has(rk)) {
+        loadDecoded(rk);
       }
     }
-    if (playMiscSample('reload_rifle', officialReload ? 0.36 : 0.72, 1)) {
-      // 与换弹动作时长对齐：按 dur/2.74 变速（限制在 0.85~1.35）
-      // 采样播放器已以 rate 1 启动；额外叠轻量机械卡榫保证不同枪械换弹时长都有收尾反馈
-    } else {
-      noiseAt(c, sfx, t0, { dur: 0.05, f: 2600, q: 2, peak: 0.22, delay: 0.04 });
-      toneAt(c, sfx, t0, { f: 560, f2: 320, type: 'square', a: 0.002, d: 0.04, peak: 0.08, delay: 0.08 });
-    }
-    const latch = Math.max(0.2, Math.min(2.6, dur * 0.62));
-    noiseAt(c, sfx, t0, { dur: 0.05, f: 1900, q: 2, peak: 0.18, delay: latch });
-    toneAt(c, sfx, t0, { f: 720, f2: 480, type: 'square', a: 0.002, d: 0.05, peak: 0.07, delay: latch + 0.02 });
+    if (playMiscSample('reload_rifle', 0.72, 1)) return;
+    noiseAt(c, sfx, t0, { dur: 0.05, f: 2600, q: 2, peak: 0.22, delay: 0.04 });
+    toneAt(c, sfx, t0, { f: 560, f2: 320, type: 'square', a: 0.002, d: 0.04, peak: 0.08, delay: 0.08 });
   }
   function equip(weaponId = '') {
     const c = ok(); if (!c) return false;

@@ -12,7 +12,7 @@ import { buildGridMap } from '../maps/map-loader.js?v=f2155c60';
 import { applyMapLighting } from '../render/map-lighting.js?v=48e6f86a';
 import { mergeStaticMeshes } from '../render/static-batch.js?v=3f4bbb89';
 import { buildNav } from '../core/nav.js?v=c6c4363b';
-import { createBotMatch } from '../core/bot.js?v=62d1f0c1';
+import { createBotMatch } from '../core/bot.js?v=7cc6b5d0';
 import { getMap } from '../data/maps.js?v=3dc3b66c';
 import { getWeapon } from '../data/weapons.js?v=26236046';
 import { getAgent, AGENTS } from '../data/agents.js?v=8873bf1a';
@@ -22,16 +22,16 @@ import { MOVEMENT, RULES } from '../data/rules.js?v=277ed842';
 import { raycastWorld } from '../core/collision.js?v=71e04303';
 import { Minimap } from '../maps/minimap.js?v=e417dae6';
 import { WeaponViewModel, applyWeaponEnvironment } from '../weapons/weapon-model.js?v=049f9e06';
-import { buildAgentAvatar } from '../agents/agent-model-v3.js?v=7b74aebb';
-import { createBuyMenu } from '../ui/buy-menu.js?v=e1b95641';
-import { drawSkillIcon } from '../ui/skill-icons.js?v=fa633985';
+import { buildAgentAvatar } from '../agents/agent-model-v3.js?v=61596f81';
+import { createBuyMenu } from '../ui/buy-menu.js?v=aa1f7351';
+import { drawSkillIcon } from '../ui/skill-icons.js?v=bc541e34';
 import { skillIconPath } from '../ui/agent-portraits.js?v=af888040';
 import { buildPerSkillFx } from '../ui/skill-fx-per.js?v=11b8a08e';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createCascade } from './cascade-runtime.js?v=156fce05';
 import { createValorFx } from './valorstrike-fx.js?v=18cf595b';
 import { SLOT_INFO, hasStatus, statusList, canUseSkills, moveSpeedMul, altModeFor } from '../agents/skills.js?v=b669b4bc';
-import { createAudio } from '../audio/audio.js?v=9716b630';
+import { createAudio } from '../audio/audio.js?v=9f2d953b';
 import { drawWeaponIcon } from '../ui/weapon-icons.js?v=ea13e011';
 import { agentAvatarHTML, agentFullPath, agentIconPath } from '../ui/agent-portraits.js?v=af888040';
 import { saveGame } from '../core/save.js?v=49087fc8';
@@ -652,7 +652,7 @@ export async function buildBotmatch({ dom, save, params, renderer }) {
   let map = null, lighting = null, officialLoaded = false;
   if (useOfficial) {
     try {
-      const { buildOfficialAscentMap } = await import('../maps/official-ascent.js?v=92501b12');
+      const { buildOfficialAscentMap } = await import('../maps/official-ascent.js?v=7fa8ade1');
       map = await buildOfficialAscentMap({ renderer, scene });
       lighting = map.lighting || {};
       officialLoaded = true;
