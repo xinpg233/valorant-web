@@ -27,6 +27,9 @@ import { createBuyMenu } from '../ui/buy-menu.js?v=d64f9733';
 import { drawSkillIcon } from '../ui/skill-icons.js?v=d98410aa';
 import { skillIconPath } from '../ui/agent-portraits.js?v=af888040';
 import { buildPerSkillFx } from '../ui/skill-fx-per.js?v=11b8a08e';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { createCascade } from './cascade-runtime.js?v=156fce05';
+import { createValorFx } from './valorstrike-fx.js?v=18cf595b';
 import { SLOT_INFO, hasStatus, statusList, canUseSkills, moveSpeedMul, altModeFor } from '../agents/skills.js?v=a66583a0';
 import { createAudio } from '../audio/audio.js?v=f6dede6a';
 import { drawWeaponIcon } from '../ui/weapon-icons.js?v=ea13e011';
@@ -646,12 +649,20 @@ export async function buildBotmatch({ dom, save, params, renderer }) {
   // S16.76：亚海悬城默认接官方蓝本（官方 GLB + 官方 collision.bin 体素 + 官方 navigation.json + 官方 minimap）；
   // ?official=0 可回退程序化地图（仅用于旧回归/对比）。
   const useOfficial = mapId === 'ascent' && params?.get('official') !== '0';
-  let map, lighting;
+  let map = null, lighting = null, officialLoaded = false;
   if (useOfficial) {
-    const { buildOfficialAscentMap } = await import('../maps/official-ascent.js?v=144758b8');
-    map = await buildOfficialAscentMap({ renderer, scene });
-    lighting = map.lighting || {};
-  } else {
+    try {
+      const { buildOfficialAscentMap } = await import('../maps/official-ascent.js?v=1cc4e2ff');
+      map = await buildOfficialAscentMap({ renderer, scene });
+      lighting = map.lighting || {};
+      officialLoaded = true;
+    } catch (e) {
+      // S16.90 兜底：官方地图 30s 超时/请求失败不再把加载页卡死，自动回退程序化亚海悬城保证能进对局
+      console.warn('[botmatch] 官方地图加载失败，回退程序化地图:', e && e.message || e);
+      map = null; lighting = null;
+    }
+  }
+  if (!officialLoaded) {
     const mapDef = getMapDef(mapId) || getMapDef('ascent');
     map = buildGridMap(mapDef, meta);
     // 统一 PBR 光照：天空穹顶 + PMREM 环境反射 + ACES + 主光/半球光/轮廓光 + 包点补光
@@ -842,6 +853,37 @@ export async function buildBotmatch({ dom, save, params, renderer }) {
   }
   spikeGroup.visible = false;
   scene.add(spikeGroup);
+
+  // ───── S16.90 官方 Cascade 技能粒子（直接照搬官方技能原版粒子系统/贴图/网格，替换对局内自绘技能特效） ─────
+  const cascade = createCascade({ THREE, GLTFLoader, scene, camera, base: './assets/particles/cascade/' });
+  let cascadeAbil = null;
+  try { cascade.loadAbilities().then((a) => { cascadeAbil = a; }).catch(() => {}); } catch (_) {}
+  const CASCADE_OFF = params?.get('cas') === '0';
+  // 与官方场景一致：这 5 个大招粒子会铺满屏幕/只剩残影，仍用逐技能模型兜底
+  const CASCADE_BLOCK = new Set(['brimstone.x', 'harbor.x', 'iso.x', 'omen.x', 'raze.x']);
+  // 与官方场景一致：三大技能主体直接用 valorstrike 官方技能特效运行时（白烟球 / 熔岩火毯 / 玉墙）
+  const INLINE_FX = new Set(['phoenix.q', 'jett.c', 'sage.c']);
+  const valorFx = createValorFx({ scene, camera });
+  const AGENT_EN_BY_ID = new Map(AGENTS.map((a) => [a.id, a.en]));
+  function officialSkillFor(ef) {
+    if (CASCADE_OFF || !cascadeAbil) return null;
+    // 烟雾罩（Omen/Brimstone 等 Dome 粒子）在轻量 Cascade 运行时里贴图走错着色器会变彩虹条纹，继续用逐技能烟雾模型
+    if (ef.kind === 'smoke' || /smoke/i.test(String(ef.type || ''))) return null;
+    const fxKey = ef.fx || '';
+    const dot = fxKey.indexOf('.');
+    if (dot <= 0) return null;
+    const aid = fxKey.slice(0, dot), slot = fxKey.slice(dot + 1);
+    if (CASCADE_BLOCK.has(fxKey) || INLINE_FX.has(fxKey)) return null;
+    const en = AGENT_EN_BY_ID.get(aid);
+    const A = en && cascadeAbil[en] && cascadeAbil[en][slot.toUpperCase()];
+    if (!A || A.mode === 'off') return null;
+    if (!(A.parts || []).some((pt) => pt.role === 'world')) return null;
+    return { en, slot: slot.toUpperCase() };
+  }
+  // 进场后空闲预载玩家/友方特工的官方技能粒子（不抢首次地图加载带宽）
+  setTimeout(() => {
+    try { for (const id of team0Agents) { const en = AGENT_EN_BY_ID.get(id); if (en) cascade.preloadAgent(en); } } catch (_) {}
+  }, 5000);
 
   // ───── S10 技能世界效果（烟雾 / 墙 / 区域 / 闪光 / 侦察 / 治疗 / 装置） ─────
   const skillFx = new Map();
@@ -1050,12 +1092,44 @@ export async function buildBotmatch({ dom, save, params, renderer }) {
     return g;
   }
   function syncSkillFx(dt) {
+    try { cascade.tick(dt); } catch (_) {}
+    try { valorFx.update(dt); } catch (_) {}
     const live = new Set();
     for (const ef of ai.worldEffects) {
       if (!ef || !ef.id) continue;
       live.add(ef.id);
       let rec = skillFx.get(ef.id);
-      if (!rec) { rec = { obj: makeSkillFx(ef), mats: [], eff: ef, baseYaw: ef.yaw || 0, spin: 0 }; skillFx.set(ef.id, rec); }
+      if (!rec) {
+        const fxKey = ef.fx || '';
+        const staticWorld = ef.kind !== 'projectile' && ef.kind !== 'device' && ef.kind !== 'pet' && ef.kind !== 'trail';
+        const inline = staticWorld && INLINE_FX.has(fxKey);
+        const official = (staticWorld && !inline) ? officialSkillFor(ef) : null;
+        if (inline) {
+          // S16.90 三大技能主体照搬官方场景同款 valorstrike FX（Jett 白烟 / Phoenix 熔岩 / Sage 玉墙）
+          const g = new THREE.Group(); g.visible = false;
+          const pt = { x: ef.x ?? 0, y: ef.y ?? 0, z: ef.z ?? 0 };
+          const life = Math.min(14, Math.max(0.8, ef.duration || 4));
+          try {
+            if (fxKey === 'phoenix.q') valorFx.spawnHotHands(pt, { radius: Math.max(3.0, Math.min(4.0, ef.radius || 3.3)), life });
+            else if (fxKey === 'jett.c') valorFx.spawnJettCloud(pt, { radius: 2.15, life });
+            else if (fxKey === 'sage.c') valorFx.spawnSageWall({ x: pt.x, z: pt.z }, ef.yaw || 0, { baseY: pt.y, life });
+          } catch (e) { console.warn('[botmatch] valorFx cast', fxKey, e); }
+          rec = { obj: g, mats: [], eff: ef, baseYaw: ef.yaw || 0, spin: 0, officialCas: true, officialInline: true };
+        } else if (official) {
+          // 官方 Cascade 原版粒子接管技能主体；隐藏占位 group 保持生命周期/清理逻辑一致
+          const g = new THREE.Group(); g.visible = false;
+          let casInsts = null;
+          try {
+            casInsts = cascade.playAbility(official.en, official.slot, { x: ef.x ?? 0, y: ef.y ?? 0, z: ef.z ?? 0 }, {
+              role: 'world', life: Math.min(14, Math.max(0.8, ef.duration || 3)), tag: String(ef.id),
+            });
+          } catch (e) { console.warn('[botmatch] cascade cast', ef.fx, e); }
+          rec = { obj: g, mats: [], eff: ef, baseYaw: ef.yaw || 0, spin: 0, officialCas: true, casInsts: Array.isArray(casInsts) ? casInsts : null };
+        } else {
+          rec = { obj: makeSkillFx(ef), mats: [], eff: ef, baseYaw: ef.yaw || 0, spin: 0 };
+        }
+        skillFx.set(ef.id, rec);
+      }
       rec.eff = ef;
       // S16.27 投掷物/装置/召唤物由运行时逐帧更新位置
       if (ef.kind === 'projectile' || ef.kind === 'device' || ef.kind === 'pet') rec.obj.position.set(ef.x || 0, ef.y || 0, ef.z || 0);
@@ -1104,12 +1178,15 @@ export async function buildBotmatch({ dom, save, params, renderer }) {
       if (live.has(id)) continue;
       scene.remove(rec.obj);
       rec.obj.traverse(o => { if (o.geometry && o.geometry.dispose) o.geometry.dispose(); });
+      if (rec.casInsts) { for (const inst of rec.casInsts) { try { if (inst) inst.stopped = true; } catch (_) {} } }
       skillFx.delete(id);
     }
   }
   function clearSkillFx() {
     for (const rec of skillFx.values()) { scene.remove(rec.obj); rec.obj.traverse(o => { if (o.geometry && o.geometry.dispose) o.geometry.dispose(); }); }
     skillFx.clear();
+    try { cascade.reset(); } catch (_) {}
+    try { valorFx.clear(); } catch (_) {}
   }
 
 
@@ -4021,6 +4098,8 @@ export async function buildBotmatch({ dom, save, params, renderer }) {
     cast(slot, point, o = {}) { if (!humanMode) return { ok: false }; if (point) { const r = ai.castSkill(humanId, slot, { point, alt: !!o.alt, free: !!o.free }); drainAiEvents(); return r; } const r = castHumanSkill(slot, !!o.alt); drainAiEvents(); return r; },
     skillState(actorId = humanId) { const a = ai.actor(actorId); return a && a.skillState ? JSON.parse(JSON.stringify({ agentId: a.skillState.agentId, charges: a.skillState.charges, cooldowns: a.skillState.cooldowns, ultPoints: a.skillState.ultPoints, ultCost: a.skillState.ultCost, castCount: a.skillState.castCount, statuses: statusList(a.skillState) })) : null; },
     fxCounts() { return { decals: decals.length, slashes: slashMarks.length, casings: casings.length, sparks: sparks.length, tracers: tracers.length }; },
+    cascadeState() { try { return JSON.parse(JSON.stringify(cascade.state())); } catch (_) { return null; } },
+    officialFxState() { let cas = 0, inline = 0, self = 0; const keys = []; for (const r of skillFx.values()) { if (r.officialCas) { cas++; keys.push((r.officialInline ? 'inline:' : 'cas:') + (r.eff && r.eff.fx || '?')); if (r.officialInline) inline++; } else self++; } return { cascadeEffects: cas, inlineEffects: inline, selfDrawnEffects: self, abilitiesLoaded: !!cascadeAbil, keys }; },
     // 测试钩子：按真实帧更新逻辑手动推进 n 帧（用于自动化截图/验证，不受浏览器 rAF 节流影响）
     step(dt = 1 / 60, n = 1) { for (let i = 0; i < Math.max(1, n | 0); i++) update(dt); return { phase: ai.match.state.phase, fx: { decals: decals.length, slashes: slashMarks.length, casings: casings.length, sparks: sparks.length, tracers: tracers.length } }; },
     showScoreboard(v = true) { state.scoreboard = !!v; if (state.scoreboard) { renderScoreboard(); el.scoreboard.classList.remove('bm-hide'); } else el.scoreboard.classList.add('bm-hide'); },

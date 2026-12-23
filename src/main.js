@@ -101,8 +101,8 @@ function warmMatchEntry() {
   __entryWarmed = true;
   setTimeout(() => {
     try {
-      import('./scenes/botmatch.js?v=89238057').catch(() => {});
-      import('./maps/official-ascent.js?v=144758b8').catch(() => {});
+      import('./scenes/botmatch.js?v=a0917685').catch(() => {});
+      import('./maps/official-ascent.js?v=1cc4e2ff').catch(() => {});
       import('./weapons/official-fp.js?v=c51a9308').catch(() => {});
       import('./agents/official-models.js?v=e566c3ec').catch(() => {});
       const cache = 'force-cache';
@@ -140,23 +140,35 @@ async function mountRange(q) {
   if (window.__game) { window.__game.range = rangeTest.api; window.__game.buyDemo = buyDemo || null; }
 }
 
+function timedImport(spec, ms, label) {
+  return Promise.race([
+    import(spec),
+    new Promise((_, rej) => setTimeout(() => rej(new Error((label || spec) + ' 加载超时')), ms)),
+  ]);
+}
 async function mountBotmatch(q) {
   // S16.69 卡死修复：加载画面期间先把官方特工 GLB 与着色器全部预热好，避免对局中途异步换模型/首次编译触发整屏停顿
+  const roster = ['jett', 'sage', 'sova', 'phoenix'];
+  const reqA = (q.get('agent') || '').trim();
+  if (reqA && !roster.includes(reqA)) roster.push(reqA);
+  const fpAgent = reqA || 'sage';
+  // S16.90 进场硬超时：预载（含动态 import）最多占 1.6s，网络卡住也不会永远停在加载页
   try {
-    const { preloadOfficialModels } = await import('./agents/official-models.js?v=e566c3ec');
-    const { preloadOfficialFP } = await import('./weapons/official-fp.js?v=c51a9308');
-    // S16.70：只预载本局登场的 10 名特工（+ 玩家指定特工），不再一次拉全部 30 个 57MB 模型
-    // S16.89 进门加速：首次进入只等玩家第一人称手臂+标配（最多 1.5 秒），特工模型/近战改到进场后空闲再预热，
-    // 避免 4 个 5~7MB 特工 GLB 和 28MB 官方地图抢带宽导致加载页长时间 100% 卡住
-    const roster = ['jett', 'sage', 'sova', 'phoenix'];
-    const reqA = (q.get('agent') || '').trim();
-    if (reqA && !roster.includes(reqA)) roster.push(reqA);
-    const fpAgent = reqA || 'sage';
-    const fpJob = preloadOfficialFP(fpAgent, 'classic').catch(() => {});
-    await Promise.race([fpJob, new Promise(r => setTimeout(r, 1500))]);
+    await Promise.race([
+      (async () => {
+        const { preloadOfficialModels } = await import('./agents/official-models.js?v=e566c3ec');
+        const { preloadOfficialFP } = await import('./weapons/official-fp.js?v=c51a9308');
+        await preloadOfficialFP(fpAgent, 'classic').catch(() => {});
+      })(),
+      new Promise(r => setTimeout(r, 1600)),
+    ]);
   } catch (e) { console.warn('[preload official]', e); }
-  const { buildBotmatch } = await import('./scenes/botmatch.js?v=89238057');
-  botmatch = await buildBotmatch({ dom, save, params: q, renderer });
+  const mod = await timedImport('./scenes/botmatch.js', 25000, '对局模块');
+  const { buildBotmatch } = mod;
+  botmatch = await Promise.race([
+    buildBotmatch({ dom, save, params: q, renderer }),
+    new Promise((_, rej) => setTimeout(() => rej(new Error('对局场景构建超时，请重试')), 50000)),
+  ]);
   activateView('botmatch', botmatch.scene, botmatch.camera);
   if (window.__game) window.__game.botmatch = botmatch.api;
   // 进场后再空闲预热其余官方特工 / 近战，不与首次地图加载抢带宽

@@ -50,6 +50,13 @@ async function gunzip(ab) {
 function loadGltf(loader, url) {
   return new Promise((resolve, reject) => loader.load(url, resolve, undefined, reject));
 }
+// S16.90 进场保护：任一官方地图资源卡住时 30s 超时抛错，交给 botmatch 回退程序化亚海悬城，绝不让加载页永久停住。
+function withTimeout(p, ms, label) {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error('official-ascent timeout: ' + label)), ms);
+    Promise.resolve(p).then((v) => { clearTimeout(t); resolve(v); }, (e) => { clearTimeout(t); reject(e); });
+  });
+}
 
 // 与官方查看器 official-map.js 完全一致的材质补全 + 重打光规则（贴图烘焙色 + Lambert 受光 + AO 顶点色）
 function prepareOfficialMaterials(root, alphaStats, renderer) {
@@ -135,14 +142,14 @@ export async function buildOfficialAscentMap({ renderer, scene, onProgress } = {
   const loader = new GLTFLoader();
   loader.setDRACOLoader(draco);
 
-  const [gltf, meta, alphaStats, navData, voxRaw, mmImg] = await Promise.all([
+  const [gltf, meta, alphaStats, navData, voxRaw, mmImg] = await withTimeout(Promise.all([
     loadGltf(loader, BASE + 'ascent.glb'),
-    fetch(BASE + 'map.json').then(r => r.json()),
+    fetch(BASE + 'map.json').then(r => { if (!r.ok) throw new Error('map.json ' + r.status); return r.json(); }),
     fetch(BASE + 'alpha.json').then(r => r.json()).catch(() => ({})),
-    fetch(BASE + 'navigation.json').then(r => r.json()),
-    fetch(BASE + 'collision-voxels.bin.gz').then(r => r.arrayBuffer()).then(gunzip),
+    fetch(BASE + 'navigation.json').then(r => { if (!r.ok) throw new Error('navigation.json ' + r.status); return r.json(); }),
+    fetch(BASE + 'collision-voxels.bin.gz').then(r => { if (!r.ok) throw new Error('voxels ' + r.status); return r.arrayBuffer(); }).then(gunzip),
     new Promise((resolve) => { const im = new Image(); im.onload = () => resolve(im); im.onerror = () => resolve(null); im.src = BASE + 'minimap.png'; }),
-  ]);
+  ]), 30000, 'resources');
   step('正在生成官方碰撞世界与导航…');
   const vox = decodeVoxelBuffer(voxRaw);
   const world = createVoxelWorld(vox);
