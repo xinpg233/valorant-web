@@ -113,6 +113,7 @@ export function createAudio(opts = {}) {
   const spatialStats = { shots3D: 0, steps3D: 0, listenerUpdates: 0, panShots: 0 };
   let abilityCount = 0;
   let lastKillN = 0;
+  let activeKillSrc = null;
   let shotCount = 0;
   let listenerSet = false;
 
@@ -363,7 +364,7 @@ export function createAudio(opts = {}) {
   function noise(p) { const c = ok(); if (!c) return; const bus = p.bus || sfx; noiseAt(c, bus, c.currentTime, p); }
 
   // ───── 真实采样播放（带随机速率、削头部静音、可叠低频/瞬态） ─────
-  function playDecoded(name, { dest = null, gain = 1, rate = 1, delay = 0, offsetOverride = null, durCap = null, maxDur = null, fadeOut = 0.03 } = {}) {
+  function playDecoded(name, { dest = null, gain = 1, rate = 1, delay = 0, offsetOverride = null, durCap = null, maxDur = null, fadeOut = 0.03, onSource = null } = {}) {
     const c = ctx; const ent = c && audioBuffers.get(name);
     if (!c || !ent || !dest) return false;
     try {
@@ -386,6 +387,7 @@ export function createAudio(opts = {}) {
         g.gain.linearRampToValueAtTime(0.0001, t + playDur);
       }
       src.start(t, Math.max(0, Math.min(off, Math.max(0, ent.dur - 0.01))), playDur);
+      if (onSource) { try { onSource(src, g); } catch (e) { /* ignore */ } }
       return true;
     } catch (e) { return false; }
   }
@@ -638,6 +640,19 @@ export function createAudio(opts = {}) {
     }
   }
 
+  // S16.95：连杀时官方击杀横幅音应替换上一条（旧版 1..4 各 3.12s 同时叠播，像两个提示音打架）；
+  // 同时切掉采样尾部 1.3s 纯静音段，普通击杀 1.9s、ACE 5 为 4.9s。
+  function stopActiveKill() {
+    if (!activeKillSrc || !ctx) return;
+    const { src, g } = activeKillSrc; activeKillSrc = null;
+    try {
+      const t = ctx.currentTime;
+      g.gain.cancelScheduledValues(t);
+      g.gain.setValueAtTime(g.gain.value, t);
+      g.gain.linearRampToValueAtTime(0.0001, t + 0.05);
+      src.stop(t + 0.06);
+    } catch (e) { /* ignore */ }
+  }
   // 官方原皮击杀横幅音：Base_Kill_n（1..5；5 为 ACE 长尾），走独立 killBus + 解码缓存，未就绪回退 Audio
   function kill(head = false, n = 1, opts2 = {}) {
     const idx = Math.max(1, Math.min(5, n | 0 || 1));
@@ -650,8 +665,9 @@ export function createAudio(opts = {}) {
     let webPlayed = false;
     if (c && audioBuffers.has(name)) {
       const ent = audioBuffers.get(name);
+      stopActiveKill();
       // S16.70：击杀横幅直接播放官方默认击杀横幅原声（Base_Kill_1..5.mp3 已替换为官方 Default_1..5 原文件），不再叠自制合成叮声
-      webPlayed = playDecoded(name, { dest: killBus, gain: ent.norm * gain * 0.62, rate: 0.985 + 0.01 * (idx - 1) });
+      webPlayed = playDecoded(name, { dest: killBus, gain: ent.norm * gain * 0.62, rate: 0.985 + 0.01 * (idx - 1), maxDur: idx >= 5 ? 4.9 : 1.9, fadeOut: 0.08, onSource: (src, g) => { activeKillSrc = { src, g }; } });
       if (webPlayed) killStats.webAudio++;
     }
     if (!webPlayed) {
