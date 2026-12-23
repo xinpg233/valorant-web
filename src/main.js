@@ -104,7 +104,7 @@ function showShellView() {
 
 async function mountRange(q) {
   try {
-    const { preloadOfficialFP } = await import('./weapons/official-fp.js?v=775eaca8');
+    const { preloadOfficialFP } = await import('./weapons/official-fp.js?v=1fd56351');
     const pw = (q.get('weapon') || 'vandal').trim() || 'vandal';
     await Promise.race([preloadOfficialFP('jett', pw), new Promise(r => setTimeout(r, 6000))]);
   } catch (e) { console.warn('[preload fp range]', e); }
@@ -123,7 +123,7 @@ async function mountBotmatch(q) {
   // S16.69 卡死修复：加载画面期间先把官方特工 GLB 与着色器全部预热好，避免对局中途异步换模型/首次编译触发整屏停顿
   try {
     const { preloadOfficialModels } = await import('./agents/official-models.js?v=e566c3ec');
-    const { preloadOfficialFP } = await import('./weapons/official-fp.js?v=775eaca8');
+    const { preloadOfficialFP } = await import('./weapons/official-fp.js?v=1fd56351');
     // S16.70：只预载本局登场的 10 名特工（+ 玩家指定特工），不再一次拉全部 30 个 57MB 模型
     const roster = ['sage', 'jett', 'sova', 'brimstone', 'phoenix', 'reyna', 'cypher', 'omen', 'raze', 'killjoy'];
     const reqA = (q.get('agent') || '').trim();

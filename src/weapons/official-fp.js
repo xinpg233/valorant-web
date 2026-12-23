@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import { createExoRig, loadExoOfficialData, loadOfficialHologramWeapon } from './exo-edge-anim.js?v=a4ef0a5d';
-import { createExoSwipeFX } from './exo-swipe-fx.js?v=c8305928';
+import { createExoSwipeFX } from './exo-swipe-fx.js?v=7c64897d';
 
 export const FP_GUN_BY_WEAPON = {
   classic: 'Classic', shorty: 'Shorty', frenzy: 'Frenzy', ghost: 'Ghost', tracer: 'Bandit', sheriff: 'Sheriff',
@@ -309,7 +309,7 @@ function buildOfficialBladeRibbon() {
   } catch (_) {}
   const samples = []; let rec = 0, fadeT = 0, dur = 0.30, active = false;
   function start(kind) {
-    const cf = ({ light1: { rec: 0.20, dur: 0.28 }, light2: { rec: 0.24, dur: 0.32 }, light3: { rec: 0.20, dur: 0.28 }, light4: { rec: 0.20, dur: 0.28 }, heavy: { rec: 0.26, dur: 0.36 } })[kind] || { rec: 0.20, dur: 0.28 };
+    const cf = ({ light1: { rec: 0.13, dur: 0.18 }, light2: { rec: 0.15, dur: 0.20 }, light3: { rec: 0.13, dur: 0.18 }, light4: { rec: 0.13, dur: 0.18 }, heavy: { rec: 0.17, dur: 0.24 } })[kind] || { rec: 0.13, dur: 0.18 };
     samples.length = 0; rec = cf.rec; fadeT = cf.dur; dur = cf.dur; active = rec > 0;
     if (!active) group.visible = false;
   }
@@ -321,15 +321,15 @@ function buildOfficialBladeRibbon() {
     if (parent && leiqie) {
       leiqie.updateWorldMatrix(true, false);
       // 只取官方长弯刀刀刃前段（78%→100%）采样，生成贴合刀尖轨迹的细月牙残影带
-      _b.set(-0.094, 0.99, 0); _t.set(-0.10, 1.26, 0);
+      _b.set(-0.096, 1.17, 0); _t.set(-0.10, 1.26, 0);
       _b.applyMatrix4(leiqie.matrixWorld); _t.applyMatrix4(leiqie.matrixWorld);
       parent.worldToLocal(_b); parent.worldToLocal(_t);
       if (rec > 0) {
         rec = Math.max(0, rec - dt);
         samples.unshift({ b: _b.clone(), t: _t.clone(), age: 0 });
-        // 只保留最近 0.22s 的刀身扫掠，防止低帧率时残影拉成一大片
+        // S16.87：只保留最近 0.13s 的刀尖扫掠，短促细亮贴合官方展示片的一闪，不再拖出大片半透明面
         for (const sm of samples) sm.age += dt;
-        while (samples.length > N || (samples.length > 2 && samples[samples.length - 1].age > 0.20)) samples.pop();
+        while (samples.length > N || (samples.length > 2 && samples[samples.length - 1].age > 0.13)) samples.pop();
       } else {
         for (const sm of samples) sm.age += dt;
       }
@@ -346,17 +346,18 @@ function buildOfficialBladeRibbon() {
       pos[o] = sm.b.x; pos[o + 1] = sm.b.y; pos[o + 2] = sm.b.z;
       pos[o + 3] = sm.t.x; pos[o + 4] = sm.t.y; pos[o + 5] = sm.t.z;
       // 颜色：刃口端白紫亮、护手端深紫暗，尾部随 age 时间衰减（加法混合下自然消隐）
-      const lifeK = Math.max(0, 1 - sm.age / 0.20);
+      const lifeK = Math.max(0, 1 - sm.age / 0.13);
       const a = Math.pow(lifeK, 1.15) * (0.36 + 0.64 * u);
-      const r = 0.56 * a, g = 0.16 * a, b = 1.0 * a;
-      const r2 = 1.0 * a, g2 = 0.68 * a, b2 = 1.0 * a;
+      // 内端深紫、刃尖粉白，中心叠加接近纯白的高光
+      const r = 0.50 * a, g = 0.14 * a, b = 1.0 * a;
+      const r2 = 1.0 * a, g2 = 0.86 * a, b2 = 1.0 * a;
       col[o] = r; col[o + 1] = g; col[o + 2] = b; col[o + 3] = r2; col[o + 4] = g2; col[o + 5] = b2;
       const q = i * 4; uv[q] = u * 3.0; uv[q + 1] = 0; uv[q + 2] = u * 3.0; uv[q + 3] = 1;
     }
     geo.setDrawRange(0, (n - 1) * 6);
     geo.attributes.position.needsUpdate = true; geo.attributes.uv.needsUpdate = true; geo.attributes.color.needsUpdate = true;
     const life = dur > 0 ? fadeT / dur : 0;
-    mat.opacity = Math.min(0.96, life * 1.45);
+    mat.opacity = Math.min(0.92, life * 1.5);
     group.visible = mat.opacity > 0.02;
   }
   return { group, isOfficialRibbon: true, start, update, mats: [mat], base: [1] };
@@ -604,8 +605,6 @@ export async function createOfficialFP(agentId, weaponId, envTex = null) {
   // S16.81 EX.O 满级动作配套刀光：每套动作的延迟/弧向/大小都不同（横斩横弧、竖劈竖弧）
   function startTrailKind(heavy, kind = 'light1') {
     if (!trail) return;
-    // S16.85：每次挥砍触发官方 Swipe 粒子网格（官方刀光形态：上划/横切/下划/重劈/切刀）
-    try { if (swipes) swipes.trigger(heavy ? 'heavy' : kind); } catch (_) {}
     if (trail.isOfficialRibbon) { trailKind = kind; trail.start(heavy ? 'heavy' : kind); energyKick = 1; return; }
     trailKind = kind;
     const conf = {

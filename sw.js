@@ -1,14 +1,17 @@
-/* 瓦罗紫特 S16.78：GitHub Pages 偶发 503 自动重试 Service Worker
+/* 瓦罗紫特 S16.87：GitHub Pages 偶发 503 自动重试 Service Worker（网络优先，旧缓存自动清理）
  * 背景：Pages CDN 在部分网络/时段会对单个 JS/资源随机返回 503，静态 ES module 图一断就整页白屏。
  * 策略：同源 GET 子资源遇 408/429/5xx/网络错误退避重试最多 6 次；
  *       带内容哈希 ?v=hash 的 JS/CSS 与普通 JS/CSS 成功后写入 Cache，重试仍失败时回退缓存；
  *       HTML 导航请求不拦截，避免影响入口更新。
  */
-const CACHE = 'wz-runtime-v1';
+const CACHE = 'wz-runtime-v2';
 const RETRYABLE = new Set([408, 425, 429, 500, 502, 503, 504]);
 
 self.addEventListener('install', () => { self.skipWaiting(); });
-self.addEventListener('activate', (e) => { e.waitUntil(self.clients.claim()); });
+self.addEventListener('activate', (e) => {
+  // S16.87：升级到 v2 时清掉旧缓存（旧缓存 cache-first 导致用户一直看到老 UI / 老特效）
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+});
 
 async function fetchRetry(req) {
   let last = null;
@@ -32,13 +35,10 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== self.location.origin) return;
 
   e.respondWith((async () => {
-    const hashed = /[?&]v=[0-9a-f]{6,}/.test(url.search);
-    if (hashed) {
-      try { const hit = await caches.match(req); if (hit) return hit; } catch (_) {}
-    }
+    // S16.87：网络优先（不再长期 cache-first）；只有网络失败才回退缓存
     let res = null;
     try { res = await fetchRetry(req); } catch (_) {}
-    const cacheable = !!(res && res.status === 200 && (hashed || /\.(js|css)$/.test(url.pathname)));
+    const cacheable = !!(res && res.status === 200 && /\.(js|css)$/.test(url.pathname));
     if (cacheable) {
       try { const c = await caches.open(CACHE); await c.put(req, res.clone()); } catch (_) {}
       return res;

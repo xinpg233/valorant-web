@@ -43,6 +43,11 @@
   var done = false;
   function proceed() { if (done) return; done = true; boot(); }
   var timer = setTimeout(proceed, 2500);
+  // S16.87：若旧 Service Worker 被新版替换并接管，自动刷新一次，避免旧页面一直用老 JS
+  var hadCtrl = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', function () {
+    try { if (hadCtrl && !sessionStorage.getItem('wz-sw-reloaded')) { sessionStorage.setItem('wz-sw-reloaded', '1'); location.reload(); } } catch (_) {}
+  });
   navigator.serviceWorker.register('./sw.js', { scope: './' }).then(function () {
     return navigator.serviceWorker.ready;
   }).then(function () {

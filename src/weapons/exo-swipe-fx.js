@@ -15,12 +15,13 @@ const TEX = {
 };
 // 每套官方动作对应的官方刀光网格（来自官方 FXC_Melee_Hologram_Attack/N_Lv2 引用的 Swipe 粒子资产）
 export const EXO_SWIPE_DEFS = {
-  light1: { model: 'Melee_Hypedragon_Hologram_Swipe_D_01', detail: TEX.detail, life: 0.30, pos: [0.04, -0.06, -1.34], rot: [0, 0.08, 0.95], scale: 0.74 },
-  light2: { model: 'Melee_Hypedragon_Hologram_Swipe_C_01', detail: TEX.detail, life: 0.34, pos: [0.06, -0.05, -1.32], rot: [0, -0.10, -0.46], scale: 0.70 },
-  light3: { model: 'Melee_Hypedragon_Hologram_Swipe_D_01', detail: TEX.detail, life: 0.34, pos: [0.02, 0.02, -1.32], rot: [0, 0.08, 0.20], scale: 0.72 },
-  light4: { model: 'Melee_Hypedragon_Hologram_Swipe_C_01', detail: TEX.detail, life: 0.30, pos: [0.08, -0.10, -1.34], rot: [0, -0.12, -0.95], scale: 0.70 },
-  heavy: { model: 'Melee_Hypedragon_Hologram_Alt_F_01', detail: TEX.detail, life: 0.46, pos: [0.02, -0.04, -1.26], rot: [0, 0.06, 0.14], scale: 0.90, glowBoost: 1.4 },
-  equip: { model: 'Melee_Hologram_Equip_B_01', detail: TEX.detail, life: 0.38, pos: [0.22, -0.16, -1.20], rot: [0.18, 0.18, 0.0], scale: 0.48 },
+  // S16.87：Swipe 网格是官方粒子里的细条全息破片，只作刀刃旁一小段快速闪过的辅助线路；缩小并贴近挥砍区，不再铺满半屏
+  light1: { model: 'Melee_Hypedragon_Hologram_Swipe_D_01', detail: TEX.detail, life: 0.22, pos: [0.02, -0.10, -1.18], rot: [0, 0.08, 0.95], scale: 0.40 },
+  light2: { model: 'Melee_Hypedragon_Hologram_Swipe_C_01', detail: TEX.detail, life: 0.24, pos: [0.04, -0.06, -1.16], rot: [0, -0.10, -0.46], scale: 0.42 },
+  light3: { model: 'Melee_Hypedragon_Hologram_Swipe_D_01', detail: TEX.detail, life: 0.24, pos: [0.02, 0.00, -1.16], rot: [0, 0.08, 0.20], scale: 0.44 },
+  light4: { model: 'Melee_Hypedragon_Hologram_Swipe_C_01', detail: TEX.detail, life: 0.22, pos: [0.04, -0.08, -1.18], rot: [0, -0.12, -0.95], scale: 0.42 },
+  heavy: { model: 'Melee_Hypedragon_Hologram_Alt_F_01', detail: TEX.detail, life: 0.30, pos: [0.00, -0.02, -1.14], rot: [0, 0.06, 0.14], scale: 0.54, glowBoost: 1.4 },
+  equip: { model: 'Melee_Hologram_Equip_B_01', detail: TEX.detail, life: 0.28, pos: [0.20, -0.16, -1.12], rot: [0.18, 0.18, 0.0], scale: 0.36 },
 };
 
 function makeSwipeMaterial(tex, kind) {
@@ -154,8 +155,8 @@ export function createExoSwipeFX() {
         const ease = 1 - Math.pow(1 - u, 2.2);
         const sc = (it.def.scale || 1) * (0.84 + 0.22 * ease);
         it.pivot.scale.setScalar(sc);
-        if (it.detailMesh) { it.detailMesh.material.uniforms.uAlpha.value = env * 1.05; it.detailMesh.material.uniforms.uT.value = u; }
-        if (it.glowMesh) { it.glowMesh.material.uniforms.uAlpha.value = env * 0.66 * (it.def.glowBoost || 1); it.glowMesh.material.uniforms.uT.value = u; }
+        if (it.detailMesh) { it.detailMesh.material.uniforms.uAlpha.value = env * 0.92; it.detailMesh.material.uniforms.uT.value = u; }
+        if (it.glowMesh) { it.glowMesh.material.uniforms.uAlpha.value = env * 0.42 * (it.def.glowBoost || 1); it.glowMesh.material.uniforms.uT.value = u; }
         it.pivot.position.z += 0;
       }
     }
