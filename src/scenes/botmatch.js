@@ -31,7 +31,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createCascade } from './cascade-runtime.js?v=156fce05';
 import { createValorFx } from './valorstrike-fx.js?v=18cf595b';
 import { SLOT_INFO, hasStatus, statusList, canUseSkills, moveSpeedMul, altModeFor } from '../agents/skills.js?v=b669b4bc';
-import { createAudio } from '../audio/audio.js?v=3ed532c8';
+import { createAudio } from '../audio/audio.js?v=60b31750';
 import { drawWeaponIcon } from '../ui/weapon-icons.js?v=ea13e011';
 import { agentAvatarHTML, agentFullPath, agentIconPath } from '../ui/agent-portraits.js?v=af888040';
 import { saveGame } from '../core/save.js?v=49087fc8';

@@ -13,7 +13,7 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { createLoop } from './core/loop.js?v=90870a02';
 import { loadSave } from './core/save.js?v=49087fc8';
 import { registerAppNav } from './core/app-nav.js?v=5e27eeee';
-import { createShell } from './ui/shell.js?v=c310957b';
+import { createShell } from './ui/shell.js?v=31508870';
 import { buildDemoScene } from './render/demo-scene.js?v=f80b51b5';
 
 const rawParams = new URLSearchParams(location.search);
@@ -101,7 +101,7 @@ function warmMatchEntry() {
   __entryWarmed = true;
   setTimeout(() => {
     try {
-      import('./scenes/botmatch.js?v=4353f54b').catch(() => {});
+      import('./scenes/botmatch.js?v=fd95c2e2').catch(() => {});
       import('./maps/official-ascent.js?v=7fa8ade1').catch(() => {});
       import('./weapons/official-fp.js?v=43590a53').catch(() => {});
       import('./agents/official-models.js?v=ed912a8a').catch(() => {});
@@ -129,7 +129,7 @@ async function mountRange(q) {
     const pw = (q.get('weapon') || 'vandal').trim() || 'vandal';
     await Promise.race([preloadOfficialFP('jett', pw), new Promise(r => setTimeout(r, 6000))]);
   } catch (e) { console.warn('[preload fp range]', e); }
-  const { buildRange } = await import('./scenes/range.js?v=103ff4e0');
+  const { buildRange } = await import('./scenes/range.js?v=def7010f');
   rangeTest = buildRange({ dom, save, params: q, renderer });
   if (q.get('buy') === '1') {
     // S8 购买阶段演示（经济 / 购买菜单 / 护甲 / 掉落拾取）
@@ -280,7 +280,7 @@ if (dev === 'agents') {
   await mountBotmatch(params);
 } else if (dev === 'officialmap') {
   // S16.72 官方原图场景查看器（独立调试页，本地开发/自动化测试直达）
-  const { buildOfficialMap } = await import('./scenes/official-map.js?v=fe13609f');
+  const { buildOfficialMap } = await import('./scenes/official-map.js?v=826f3d41');
   officialMap = await buildOfficialMap({ renderer, dom, params });
   officialMap.api.onExit = () => { location.href = location.pathname; };
   scene = officialMap.scene; camera = officialMap.camera; activeKind = 'officialmap';
@@ -424,7 +424,7 @@ async function enterOfficialMap() {
   unmountRange(); unmountBotmatch();
   hideUi();
   try {
-    const { buildOfficialMap } = await import('./scenes/official-map.js?v=fe13609f');
+    const { buildOfficialMap } = await import('./scenes/official-map.js?v=826f3d41');
     const om = await buildOfficialMap({ renderer, dom, params: new URLSearchParams() });
     officialMap = om;
     om.api.onExit = () => exitOfficialMap();

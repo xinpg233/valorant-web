@@ -471,9 +471,12 @@ export function createAudio(opts = {}) {
         const ent = audioBuffers.get('melee_swing');
         if (ent) { played = playDecoded('melee_swing', { dest: out, gain: ent.norm * (hv ? 0.72 : 0.55) * att, rate: hv ? 0.74 : (0.92 + Math.random() * 0.14), maxDur: hv ? 0.46 : 0.34 }); if (played) usedKey = 'melee_swing'; }
       }
-      // 仅保留极轻的空间体感层：官方原声已含完整破风/金属能量刃质感，不再用合成声盖住
-      noiseAt(c, out, t0, { dur: hv ? 0.13 : 0.08, f: hv ? 1400 : 2600, q: 1.3, peak: (hv ? 0.16 : 0.12) * att * (played ? 0.34 : 1), f2: hv ? 420 : 900 });
-      if (hv && !played) noiseAt(c, out, t0 + 0.035, { dur: 0.22, f: 240, q: 0.8, peak: 0.24 * att, f2: 110 });
+      // S16.98：官方 EX.O Edge 原声已含完整破风/金属能量刃质感，播放成功时不再叠任何合成噪声；
+      // 仅官方采样不可用、走兜底时才用合成层补足。
+      if (!played) {
+        noiseAt(c, out, t0, { dur: hv ? 0.13 : 0.08, f: hv ? 1400 : 2600, q: 1.3, peak: (hv ? 0.16 : 0.12) * att, f2: hv ? 420 : 900 });
+        if (hv) noiseAt(c, out, t0 + 0.035, { dur: 0.22, f: 240, q: 0.8, peak: 0.24 * att, f2: 110 });
+      }
       if (played) gunStats.sampled++; else gunStats.fallback++;
       gunStats.lastKey = usedKey || 'melee_swing'; gunStats.lastMode = played ? 'official-sample' : 'synth';
       return;
@@ -581,9 +584,8 @@ export function createAudio(opts = {}) {
     if (!played) {
       noiseAt(c, out, c.currentTime, { dur: 0.42, f: 480, q: 0.6, peak: 0.5, f2: 120, type: 'lowpass' });
       toneAt(c, out, c.currentTime, { f: 58, f2: 28, type: 'sine', a: 0.004, d: 0.42, peak: 0.5 });
-    } else {
-      toneAt(c, out, c.currentTime, { f: 54, f2: 28, type: 'sine', a: 0.006, d: 0.3, peak: 0.24 });
     }
+    // S16.98：官方爆炸采样本身含完整低频，不再额外叠 54Hz 正弦层（旧版叠层会过轰且拖尾变长）
   }
   // 技能音效（smoke / flash / shock / wall / heal / dash / ult / explosion / Molly）
   function ability(kind = 'smoke', o = {}) {

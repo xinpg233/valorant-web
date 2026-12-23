@@ -9,7 +9,7 @@ import { agentIconPath, agentFullPath, skillIconPath } from './agent-portraits.j
 import { lobbyHomeHTML, roomCodeModalHTML } from './lobby-home.js?v=eb93ac3b';
 import { dailiesPanelHTML, missionsPanelHTML, patchPanelHTML, mailPanelHTML, bindPanelClose } from './lobby-panels.js?v=a4a7f761';
 import { isTouchDevice } from '../core/device.js?v=27497164';
-import { createAudio } from '../audio/audio.js?v=3ed532c8';
+import { createAudio } from '../audio/audio.js?v=60b31750';
 import { appNav } from '../core/app-nav.js?v=5e27eeee';
 import { renderSettingsHTML, bindSettingsUI } from './settings-ui.js?v=2cba2e81';
 import { rankProgress, PLACEMENT_MATCHES } from '../core/competitive-rank.js?v=cd848694';
