@@ -1,5 +1,5 @@
 // S16.22 端瓦「收藏」界面：特工全屏立绘 + 右侧信息/技能页签 + 底部轮播，武器分类与详情。
-import { AGENTS, ROLES } from '../data/agents.js?v=b450e160';
+import { AGENTS, ROLES } from '../data/agents.js?v=8873bf1a';
 import { WEAPONS } from '../data/weapons.js?v=26236046';
 import { agentIconPath, agentFullPath, skillIconPath } from './agent-portraits.js?v=af888040';
 

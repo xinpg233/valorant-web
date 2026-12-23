@@ -7,7 +7,7 @@
 // 交互走 Pointer Events，按 pointerId 区分多指：摇杆、视角、开火可同时按。
 // 按钮 spec：{ id, icon?, label?, cls?, toggle?:'walk', onDown?, onUp?, active?():bool, visible?():bool }
 
-import { applyTouchLayout, getTouch } from './touch-layout.js?v=4397f3cc';
+import { applyTouchLayout, getTouch } from './touch-layout.js?v=addb4d65';
 
 let styleInjected = false;
 

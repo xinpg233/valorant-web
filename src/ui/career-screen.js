@@ -1,8 +1,8 @@
 // S16.22 端瓦「生涯」界面：比赛历史 / 特工数据 / 段位，替代原原创面板式生涯页。
 // 参考端瓦生涯页：顶部页签、居中段位徽章、模式筛选、带特工头像与地图原画的对局行。
-import { AGENTS, ROLES } from '../data/agents.js?v=b450e160';
+import { AGENTS, ROLES } from '../data/agents.js?v=8873bf1a';
 import { MAPS, mapSplashPath } from '../data/maps.js?v=3dc3b66c';
-import { rankProgress, PLACEMENT_MATCHES } from '../core/competitive-rank.js?v=762215c5';
+import { rankProgress, PLACEMENT_MATCHES } from '../core/competitive-rank.js?v=cd848694';
 import { rankMeta, rankIconPath, RANKS, RANK_ORDER } from '../data/ranks.js?v=3fe76d5a';
 import { agentIconPath } from './agent-portraits.js?v=af888040';
 

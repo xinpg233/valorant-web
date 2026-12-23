@@ -7,44 +7,44 @@
 //  · &short=1：短局配置（便于测试与截图）：先赢 2 回合 / 1 回合换边 / 购买 3s / 回合 50s / 爆能器 25s。
 
 import * as THREE from 'three';
-import { getMapDef } from '../maps/index.js?v=98f2159c';
-import { buildGridMap } from '../maps/map-loader.js?v=2c33e4ff';
-import { applyMapLighting } from '../render/map-lighting.js?v=a9e3c3c7';
+import { getMapDef } from '../maps/index.js?v=406f6173';
+import { buildGridMap } from '../maps/map-loader.js?v=b30fa595';
+import { applyMapLighting } from '../render/map-lighting.js?v=48e6f86a';
 import { mergeStaticMeshes } from '../render/static-batch.js?v=3f4bbb89';
-import { buildNav } from '../core/nav.js?v=6ac3c91c';
-import { createBotMatch } from '../core/bot.js?v=68b35f5f';
+import { buildNav } from '../core/nav.js?v=c6c4363b';
+import { createBotMatch } from '../core/bot.js?v=4a9e95ad';
 import { getMap } from '../data/maps.js?v=3dc3b66c';
 import { getWeapon } from '../data/weapons.js?v=26236046';
-import { getAgent, AGENTS } from '../data/agents.js?v=b450e160';
-import { PlayerController, hfovToVfov, requestPointerLockRaw } from '../core/player-controller.js?v=c4760b95';
-import { applyKeybinds } from '../core/keybinds.js?v=d4b20155';
+import { getAgent, AGENTS } from '../data/agents.js?v=8873bf1a';
+import { PlayerController, hfovToVfov, requestPointerLockRaw } from '../core/player-controller.js?v=9052bb5c';
+import { applyKeybinds } from '../core/keybinds.js?v=121ffdd6';
 import { MOVEMENT, RULES } from '../data/rules.js?v=277ed842';
 import { raycastWorld } from '../core/collision.js?v=71e04303';
 import { Minimap } from '../maps/minimap.js?v=e417dae6';
-import { WeaponViewModel, applyWeaponEnvironment } from '../weapons/weapon-model.js?v=cc644d4f';
-import { buildAgentAvatar } from '../agents/agent-model-v3.js?v=56760654';
-import { createBuyMenu } from '../ui/buy-menu.js?v=d64f9733';
-import { drawSkillIcon } from '../ui/skill-icons.js?v=d98410aa';
+import { WeaponViewModel, applyWeaponEnvironment } from '../weapons/weapon-model.js?v=3be93dff';
+import { buildAgentAvatar } from '../agents/agent-model-v3.js?v=a5544753';
+import { createBuyMenu } from '../ui/buy-menu.js?v=c9080354';
+import { drawSkillIcon } from '../ui/skill-icons.js?v=0b769f2c';
 import { skillIconPath } from '../ui/agent-portraits.js?v=af888040';
 import { buildPerSkillFx } from '../ui/skill-fx-per.js?v=11b8a08e';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createCascade } from './cascade-runtime.js?v=156fce05';
 import { createValorFx } from './valorstrike-fx.js?v=18cf595b';
-import { SLOT_INFO, hasStatus, statusList, canUseSkills, moveSpeedMul, altModeFor } from '../agents/skills.js?v=a66583a0';
-import { createAudio } from '../audio/audio.js?v=f6dede6a';
+import { SLOT_INFO, hasStatus, statusList, canUseSkills, moveSpeedMul, altModeFor } from '../agents/skills.js?v=62f89386';
+import { createAudio } from '../audio/audio.js?v=5189d546';
 import { drawWeaponIcon } from '../ui/weapon-icons.js?v=ea13e011';
 import { agentAvatarHTML, agentFullPath, agentIconPath } from '../ui/agent-portraits.js?v=af888040';
 import { saveGame } from '../core/save.js?v=49087fc8';
-import { applyCompetitiveResult } from '../core/competitive-rank.js?v=762215c5';
+import { applyCompetitiveResult } from '../core/competitive-rank.js?v=cd848694';
 import { appNav } from '../core/app-nav.js?v=5e27eeee';
 import { isTouchDevice } from '../core/device.js?v=27497164';
-import { createTouchControls } from '../ui/touch-controls.js?v=f68ddcb2';
+import { createTouchControls } from '../ui/touch-controls.js?v=8eec82d6';
 import { applyCrosshair, setCrosshairBloom } from '../ui/crosshair.js?v=01da1306';
-import { applyTouchLayout, getTouch } from '../ui/touch-layout.js?v=4397f3cc';
+import { applyTouchLayout, getTouch } from '../ui/touch-layout.js?v=addb4d65';
 import {
   ESC_END_CSS, ESC_HTML, END_HTML, escRowHTML, endCardsHTML,
   summaryOverviewHTML, summaryScoreboardHTML, summaryTimelineHTML, summaryPerfHTML,
-} from '../ui/match-overlays.js?v=c0c32ece';
+} from '../ui/match-overlays.js?v=02080813';
 
 const DEG = Math.PI / 180;
 const RAD = 180 / Math.PI;
@@ -652,7 +652,7 @@ export async function buildBotmatch({ dom, save, params, renderer }) {
   let map = null, lighting = null, officialLoaded = false;
   if (useOfficial) {
     try {
-      const { buildOfficialAscentMap } = await import('../maps/official-ascent.js?v=1cc4e2ff');
+      const { buildOfficialAscentMap } = await import('../maps/official-ascent.js?v=095b9c79');
       map = await buildOfficialAscentMap({ renderer, scene });
       lighting = map.lighting || {};
       officialLoaded = true;
@@ -1111,7 +1111,7 @@ export async function buildBotmatch({ dom, save, params, renderer }) {
           const life = Math.min(14, Math.max(0.8, ef.duration || 4));
           try {
             if (fxKey === 'phoenix.q') valorFx.spawnHotHands(pt, { radius: Math.max(3.0, Math.min(4.0, ef.radius || 3.3)), life });
-            else if (fxKey === 'jett.c') valorFx.spawnJettCloud(pt, { radius: 2.15, life });
+            else if (fxKey === 'jett.c') { try { cascade.smoke(pt, { r: 3.25, life, color: [0.74, 0.8, 0.84], color2: [0.36, 0.45, 0.5], alpha: 1.0, rim: 0.35, solid: 0.88 }); } catch (_) { valorFx.spawnJettCloud(pt, { radius: 2.15, life }); } }
             else if (fxKey === 'sage.c') valorFx.spawnSageWall({ x: pt.x, z: pt.z }, ef.yaw || 0, { baseY: pt.y, life });
           } catch (e) { console.warn('[botmatch] valorFx cast', fxKey, e); }
           rec = { obj: g, mats: [], eff: ef, baseYaw: ef.yaw || 0, spin: 0, officialCas: true, officialInline: true };

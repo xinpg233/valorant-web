@@ -2,7 +2,7 @@
 // 复用 S16 已做好的 120 套逐技能特效模型（src/ui/skill-fx-per.js）+ 官方技能图标 + 官方技能施放采样，
 // 在官方场景任意机位按 C/Q/E/X 即放即看；不依赖 botmatch 的 AI/伤害结算。
 import * as THREE from 'three';
-import { AGENTS } from '../data/agents.js?v=b450e160';
+import { AGENTS } from '../data/agents.js?v=8873bf1a';
 import { buildPerSkillFx } from '../ui/skill-fx-per.js?v=11b8a08e';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createCascade } from './cascade-runtime.js?v=156fce05';

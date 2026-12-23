@@ -3,7 +3,7 @@
 //  · 状态效果系统（致盲 / 震荡 / 减速 / 易伤 / 压制 / 腐坏 / 致聋 / 视野收缩 / 束缚 / 揭露 / 悬浮 / 无敌 / 作战强化 / 加速）
 //  · 大招点（击杀 / 下包 / 拆包 / 能量球 +1）与大招消耗
 //  · 每次施放产出统一结果对象 { ok, slot, type, name, family, effects, statuses, targets, ... }，供场景/测试/AI 共用
-import { getAgent } from '../data/agents.js?v=b450e160';
+import { getAgent } from '../data/agents.js?v=8873bf1a';
 import { SKILL_IMPLS } from './skill-impls.js?v=f2c92831';
 
 export const SKILL_SLOTS = ['c', 'q', 'e', 'x'];
@@ -269,7 +269,7 @@ export function allSkillTypes() {
   return [...set];
 }
 function getAllAgents() { try { return getAgent('__all__') ? [] : AGENTS_CACHE; } catch (_) { return AGENTS_CACHE; } }
-import { AGENTS } from '../data/agents.js?v=b450e160';
+import { AGENTS } from '../data/agents.js?v=8873bf1a';
 const AGENTS_CACHE = AGENTS;
 
 // 按原语给默认参数（半径 / 时长 / 伤害 / 状态）

@@ -9,14 +9,14 @@
 //  · 拆包沿用 match.defuseStart / cancelDefuse / defuseKept（3.5s 检查点），拆包者阵亡由 match.kill 中断。
 //  · 出生点、下包点、守包点、架点全部由地图 sites / spawns / callouts + nav 现场推导，不写死坐标。
 
-import { createMatch } from './match.js?v=47ff3b33';
-import { createEconomy } from './economy.js?v=a78f5657';
+import { createMatch } from './match.js?v=f86f40a9';
+import { createEconomy } from './economy.js?v=5a14a8b6';
 import { getWeapon } from '../data/weapons.js?v=26236046';
-import { getAgent } from '../data/agents.js?v=b450e160';
-import { createSkillState, resetRoundSkillState, syncSkillCharges, tickSkillState, canAct, canUseSkills, moveSpeedMul, castSkill, addUltPoint, applyStatus, statusList, hasStatus, damageTakenMul, skillFamily } from '../agents/skills.js?v=a66583a0';
-import { createHitboxes, hitscanShot } from './combat.js?v=869e7e36';
+import { getAgent } from '../data/agents.js?v=8873bf1a';
+import { createSkillState, resetRoundSkillState, syncSkillCharges, tickSkillState, canAct, canUseSkills, moveSpeedMul, castSkill, addUltPoint, applyStatus, statusList, hasStatus, damageTakenMul, skillFamily } from '../agents/skills.js?v=62f89386';
+import { createHitboxes, hitscanShot } from './combat.js?v=25c28f74';
 import { raycastWorld, moveHorizontal, moveVertical, snapDown } from './collision.js?v=71e04303';
-import { WeaponSystem, effectiveFireMode } from '../weapons/fire.js?v=0c904a78';
+import { WeaponSystem, effectiveFireMode } from '../weapons/fire.js?v=1646554e';
 import { MOVEMENT, TIMERS, RULES } from '../data/rules.js?v=277ed842';
 import { BUY_CASTABLE } from '../data/abilities-guide.js?v=3fc0ed92';
 

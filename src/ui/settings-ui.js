@@ -2,8 +2,8 @@
 // 所有项都真实写入 save.settings 并即时生效：写 localStorage + 派发 vw-settings（main.js 应用画质/帧率/胶片颗粒）+ ctx.onChanged（壳层音频等）
 import { isTouchDevice } from '../core/device.js?v=27497164';
 import { saveGame, resetSettings } from '../core/save.js?v=49087fc8';
-import { KEY_ACTIONS, keyLabel, codeFromEvent, rebindKey, resetKeybinds } from '../core/keybinds.js?v=d4b20155';
-import { getTouch, openTouchLayoutEditor } from './touch-layout.js?v=4397f3cc';
+import { KEY_ACTIONS, keyLabel, codeFromEvent, rebindKey, resetKeybinds } from '../core/keybinds.js?v=121ffdd6';
+import { getTouch, openTouchLayoutEditor } from './touch-layout.js?v=addb4d65';
 import { crosshairStyle } from './crosshair.js?v=01da1306';
 
 const uiState = { mtab: 'basic', dtab: 'general' };

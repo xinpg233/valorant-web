@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { getAgent } from '../data/agents.js?v=b450e160';
+import { getAgent } from '../data/agents.js?v=8873bf1a';
 import { addOutline } from '../render/toon.js?v=65909318';
 
 const V3 = THREE.Vector3;

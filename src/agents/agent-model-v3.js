@@ -10,10 +10,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { getAgent } from '../data/agents.js?v=b450e160';
+import { getAgent } from '../data/agents.js?v=8873bf1a';
 import { addOutline } from '../render/toon.js?v=65909318';
-import { PROFILES, buildGun } from './agent-model.js?v=09c91950';
-import { supportsOfficialModel, loadOfficialAvatar } from './official-models.js?v=e566c3ec';
+import { PROFILES, buildGun } from './agent-model.js?v=bbf9ed26';
+import { supportsOfficialModel, loadOfficialAvatar } from './official-models.js?v=38e6b2a6';
 
 const V3 = THREE.Vector3, Q = THREE.Quaternion, E = THREE.Euler;
 

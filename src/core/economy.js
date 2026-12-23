@@ -11,7 +11,7 @@
 //   - 购买/退款仅限购买阶段、己方购买区、存活状态；可买武器与护甲；买错同回合可原价退款
 import { ECONOMY, DAMAGE, RULES } from '../data/rules.js?v=277ed842';
 import { WEAPONS, ARMORS, getWeapon } from '../data/weapons.js?v=26236046';
-import { getAgent } from '../data/agents.js?v=b450e160';
+import { getAgent } from '../data/agents.js?v=8873bf1a';
 
 const other = (t) => (t === 'team0' ? 'team1' : 'team0');
 const SIDEARM_CATS = new Set(['sidearm']);

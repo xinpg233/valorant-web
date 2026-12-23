@@ -2,8 +2,8 @@
 // 用于检查 30 名特工的体型 / 发型 / 服装 / 专属道具 / PBR 材质与发光件。
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { AGENTS, getAgent } from '../data/agents.js?v=b450e160';
-import { buildAgentAvatar } from '../agents/agent-model-v3.js?v=56760654';
+import { AGENTS, getAgent } from '../data/agents.js?v=8873bf1a';
+import { buildAgentAvatar } from '../agents/agent-model-v3.js?v=a5544753';
 
 const GROUPS = {
   all: () => AGENTS.map(a => a.id),

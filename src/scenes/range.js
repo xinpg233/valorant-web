@@ -2,21 +2,21 @@
 // 验收内容：能走、能瞄、能打、能杀；20 枪 + 刀第一人称模型；官方机制射击（射速/散布/移动不精准/后坐力/换弹/开镜/连发/霰弹/近战/护甲/穿墙）
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { PlayerController, hfovToVfov } from '../core/player-controller.js?v=c4760b95';
+import { PlayerController, hfovToVfov } from '../core/player-controller.js?v=9052bb5c';
 import { MOVEMENT, SPREAD } from '../data/rules.js?v=277ed842';
 import { WEAPONS, getWeapon } from '../data/weapons.js?v=26236046';
-import { applyKeybinds } from '../core/keybinds.js?v=d4b20155';
+import { applyKeybinds } from '../core/keybinds.js?v=121ffdd6';
 import { createWorld } from '../core/collision.js?v=71e04303';
 import { toon } from '../render/toon.js?v=65909318';
-import { WeaponSystem, effectiveFireMode } from '../weapons/fire.js?v=0c904a78';
-import { WeaponViewModel, createWeaponModel, applyWeaponEnvironment } from '../weapons/weapon-model.js?v=cc644d4f';
-import { TargetDummy, hitscanShot } from '../core/combat.js?v=869e7e36';
-import { buildRangeRoom, buildDummyMesh, RANGE_ROOM } from '../scenes/range-env.js?v=4310c6d0';
+import { WeaponSystem, effectiveFireMode } from '../weapons/fire.js?v=1646554e';
+import { WeaponViewModel, createWeaponModel, applyWeaponEnvironment } from '../weapons/weapon-model.js?v=3be93dff';
+import { TargetDummy, hitscanShot } from '../core/combat.js?v=25c28f74';
+import { buildRangeRoom, buildDummyMesh, RANGE_ROOM } from '../scenes/range-env.js?v=36a4343d';
 import { isTouchDevice } from '../core/device.js?v=27497164';
-import { createTouchControls } from '../ui/touch-controls.js?v=f68ddcb2';
+import { createTouchControls } from '../ui/touch-controls.js?v=8eec82d6';
 import { applyCrosshair, crosshairStyle } from '../ui/crosshair.js?v=01da1306';
-import { getTouch } from '../ui/touch-layout.js?v=4397f3cc';
-import { createAudio } from '../audio/audio.js?v=f6dede6a';
+import { getTouch } from '../ui/touch-layout.js?v=addb4d65';
+import { createAudio } from '../audio/audio.js?v=5189d546';
 
 const DEG2RAD = Math.PI / 180;
 const RAD2DEG = 180 / Math.PI;

@@ -11,14 +11,14 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { addOutline } from '../render/toon.js?v=65909318';
 import { createWorld } from '../core/collision.js?v=71e04303';
-import { initSpecials } from './specials.js?v=1b250387';
-import { buildAscentArchitecture } from './ascent-arch.js?v=b00a3ea7';
+import { initSpecials } from './specials.js?v=384e4593';
+import { buildAscentArchitecture } from './ascent-arch.js?v=d21bba0c';
 import { buildBindArchitecture } from './bind-arch.js?v=a9ffa26c';
 import { dressMap } from './map-dress.js?v=5db9d0b1';
 import { applyAscentSkin } from './ascent-skin.js?v=967c3097';
-import { applyAscentLandmarks } from './ascent-landmarks.js?v=f57b49c4';
+import { applyAscentLandmarks } from './ascent-landmarks.js?v=fb316655';
 import { applyAscentRadianite } from './ascent-radianite.js?v=aed50f9c';
-import { applyAscentSpawnSquare } from './ascent-spawn-square.js?v=aff102fc';
+import { applyAscentSpawnSquare } from './ascent-spawn-square.js?v=ddc6835e';
 import { getElevation } from './elevation-data.js?v=8343498c';
 import { SURFACE_STYLES } from '../data/maps.js?v=3dc3b66c';
 

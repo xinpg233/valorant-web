@@ -1,13 +1,13 @@
 // S4 地图调试场景：俯视总览 ↔ 第一人称行走（?dev=map&map=ascent）
 import * as THREE from 'three';
-import { getMapDef } from './index.js?v=98f2159c';
-import { buildGridMap } from './map-loader.js?v=2c33e4ff';
+import { getMapDef } from './index.js?v=406f6173';
+import { buildGridMap } from './map-loader.js?v=b30fa595';
 import { Minimap } from './minimap.js?v=e417dae6';
-import { PlayerController, hfovToVfov } from '../core/player-controller.js?v=c4760b95';
+import { PlayerController, hfovToVfov } from '../core/player-controller.js?v=9052bb5c';
 import { getMap } from '../data/maps.js?v=3dc3b66c';
 import { MOVEMENT } from '../data/rules.js?v=277ed842';
-import { applyKeybinds } from '../core/keybinds.js?v=d4b20155';
-import { applyMapLighting } from '../render/map-lighting.js?v=a9e3c3c7';
+import { applyKeybinds } from '../core/keybinds.js?v=121ffdd6';
+import { applyMapLighting } from '../render/map-lighting.js?v=48e6f86a';
 
 export function buildMapTest({ mapId = 'ascent', dom, save, renderer = null }) {
   const meta = getMap(mapId) || getMap('ascent');

@@ -7,12 +7,12 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { WeaponViewModel, applyWeaponEnvironment } from '../weapons/weapon-model.js?v=cc644d4f';
-import { preloadOfficialFP } from '../weapons/official-fp.js?v=c51a9308';
-import { createAudio } from '../audio/audio.js?v=f6dede6a';
-import { createBallistics } from './official-ballistics.js?v=dce8049b';
-import { createSkillSandbox, getAgentDef, getSkillsFor, SKILL_SLOTS } from './official-skills.js?v=31facab3';
-import { AGENTS } from '../data/agents.js?v=b450e160';
+import { WeaponViewModel, applyWeaponEnvironment } from '../weapons/weapon-model.js?v=3be93dff';
+import { preloadOfficialFP } from '../weapons/official-fp.js?v=43590a53';
+import { createAudio } from '../audio/audio.js?v=5189d546';
+import { createBallistics } from './official-ballistics.js?v=9916171f';
+import { createSkillSandbox, getAgentDef, getSkillsFor, SKILL_SLOTS } from './official-skills.js?v=0f5d7a8b';
+import { AGENTS } from '../data/agents.js?v=8873bf1a';
 import { aoToColorAttribute, makeSkyTexture, setupOfficialLighting } from './official-relight.js?v=bd0bf77e';
 import { applyAscentFog, applyAscentMaterialHaze } from '../maps/official-atmosphere.js?v=3e22f8a7';
 
