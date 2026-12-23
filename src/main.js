@@ -93,6 +93,26 @@ function ensureShell() {
   return shell;
 }
 
+let __entryWarmed = false;
+// S16.89 进场提速：玩家还在大厅/匹配/选人时后台把对局模块与 28MB 官方亚海悬城 GLB 预热进浏览器缓存，
+// 点击进入时不再等待动态 import 瀑布与地图下载（地图解析仍需数秒，但不会几十秒卡在 100%）。
+function warmMatchEntry() {
+  if (__entryWarmed) return;
+  __entryWarmed = true;
+  setTimeout(() => {
+    try {
+      import('./scenes/botmatch.js?v=89238057').catch(() => {});
+      import('./maps/official-ascent.js?v=144758b8').catch(() => {});
+      import('./weapons/official-fp.js?v=c51a9308').catch(() => {});
+      import('./agents/official-models.js?v=e566c3ec').catch(() => {});
+      const cache = 'force-cache';
+      fetch('assets/maps-official/ascent/ascent.glb', { cache }).then(r => { if (r.ok) return r.arrayBuffer(); }).catch(() => {});
+      fetch('assets/maps-official/ascent/collision-voxels.bin.gz', { cache }).catch(() => {});
+      fetch('assets/maps-official/ascent/navigation.json', { cache }).catch(() => {});
+    } catch (_) {}
+  }, 350);
+}
+
 function showShellView() {
   const d = ensureDemo();
   ensureShell();
@@ -100,6 +120,7 @@ function showShellView() {
   if (ui) ui.style.display = '';
   controls = d.controls; agent = d.agent;
   activateView('shell', d.scene, d.camera);
+  warmMatchEntry();
 }
 
 async function mountRange(q) {
