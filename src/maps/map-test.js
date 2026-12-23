@@ -1,7 +1,7 @@
 // S4 地图调试场景：俯视总览 ↔ 第一人称行走（?dev=map&map=ascent）
 import * as THREE from 'three';
 import { getMapDef } from './index.js?v=406f6173';
-import { buildGridMap } from './map-loader.js?v=b30fa595';
+import { buildGridMap } from './map-loader.js?v=f2155c60';
 import { Minimap } from './minimap.js?v=e417dae6';
 import { PlayerController, hfovToVfov } from '../core/player-controller.js?v=9052bb5c';
 import { getMap } from '../data/maps.js?v=3dc3b66c';

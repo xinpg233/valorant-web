@@ -10,10 +10,10 @@
 //  · 出生点、下包点、守包点、架点全部由地图 sites / spawns / callouts + nav 现场推导，不写死坐标。
 
 import { createMatch } from './match.js?v=f86f40a9';
-import { createEconomy } from './economy.js?v=5a14a8b6';
+import { createEconomy } from './economy.js?v=cb3bdc8a';
 import { getWeapon } from '../data/weapons.js?v=26236046';
 import { getAgent } from '../data/agents.js?v=8873bf1a';
-import { createSkillState, resetRoundSkillState, syncSkillCharges, tickSkillState, canAct, canUseSkills, moveSpeedMul, castSkill, addUltPoint, applyStatus, statusList, hasStatus, damageTakenMul, skillFamily } from '../agents/skills.js?v=62f89386';
+import { createSkillState, resetRoundSkillState, syncSkillCharges, tickSkillState, canAct, canUseSkills, moveSpeedMul, castSkill, addUltPoint, applyStatus, statusList, hasStatus, damageTakenMul, skillFamily } from '../agents/skills.js?v=b669b4bc';
 import { createHitboxes, hitscanShot } from './combat.js?v=25c28f74';
 import { raycastWorld, moveHorizontal, moveVertical, snapDown } from './collision.js?v=71e04303';
 import { WeaponSystem, effectiveFireMode } from '../weapons/fire.js?v=1646554e';

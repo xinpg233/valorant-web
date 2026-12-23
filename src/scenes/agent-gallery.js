@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { AGENTS, getAgent } from '../data/agents.js?v=8873bf1a';
-import { buildAgentAvatar } from '../agents/agent-model-v3.js?v=a5544753';
+import { buildAgentAvatar } from '../agents/agent-model-v3.js?v=7b74aebb';
 
 const GROUPS = {
   all: () => AGENTS.map(a => a.id),

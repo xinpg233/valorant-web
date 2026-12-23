@@ -12,8 +12,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { getAgent } from '../data/agents.js?v=8873bf1a';
 import { addOutline } from '../render/toon.js?v=65909318';
-import { PROFILES, buildGun } from './agent-model.js?v=bbf9ed26';
-import { supportsOfficialModel, loadOfficialAvatar } from './official-models.js?v=38e6b2a6';
+import { PROFILES, buildGun } from './agent-model.js?v=a0f94f79';
+import { supportsOfficialModel, loadOfficialAvatar } from './official-models.js?v=f1c5b707';
 
 const V3 = THREE.Vector3, Q = THREE.Quaternion, E = THREE.Euler;
 

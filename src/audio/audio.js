@@ -6,7 +6,7 @@
 // · 官方采样：Base_Kill_1..5 走 killBus 解码播放（未就绪回退 Audio）；播报员/特工语音保持独立计数
 // · 兼容：state.shots / state.samples.last/total/byName / state.state / state.volume 等字段保持不变
 
-import { AGENT_SLUG, WEAPON_AUDIO_SLOT, WEAPON_FIRE_CAP, AGENT_ABILITY_SAMPLES, AGENT_FOOTSTEPS } from './official-samples.js?v=106e7bd4';
+import { AGENT_SLUG, WEAPON_AUDIO_SLOT, WEAPON_FIRE_CAP, AGENT_ABILITY_SAMPLES, AGENT_FOOTSTEPS } from './official-samples.js?v=6fd6abc6';
 
 const KILL_SAMPLES = ['Base_Kill_1', 'Base_Kill_2', 'Base_Kill_3', 'Base_Kill_4', 'Base_Kill_5'];
 // S16.70：官方 20 把枪独立开火/换弹采样（assets/audio/official/<slot>_fire|reload.mp3）+ 官方击杀确认音
@@ -41,7 +41,9 @@ function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 function firstVoiceOffset(buf) {
   try {
     const ch = buf.getChannelData(0);
-    const n = Math.min(ch.length, Math.floor(0.25 * buf.sampleRate));
+    // S16.92：部分官方技能采样（如 raze_q）前面有 0.3~0.6s 静音，旧版只找前 0.25s 会从头播放 → 技能音延迟半秒。
+    // 改为最多向前找 1.5s 的第一个可听瞬态；找不到则从头播。
+    const n = Math.min(ch.length, Math.floor(1.5 * buf.sampleRate));
     let i = 0;
     for (; i < n; i++) if (Math.abs(ch[i]) > 0.022) break;
     if (i >= n) return 0;
@@ -58,6 +60,32 @@ function bufferPeak(buf) {
     }
   } catch (e) { /* ignore */ }
   return peak;
+}
+// S16.92 响度归一：官方采样文件峰值/平均电平差异极大（ghost_fire 比 vandal_fire 低 29dB、
+// raze_q 只有 -38dB），只按峰值归一会让很多音效小到听不见、另一些又过响。取最响 80ms 窗口 RMS
+// 作为感知响度，统一校平到目标电平，同时用峰值上限 0.95 防削波。
+function bufferLoudRms(buf, startSec = 0) {
+  let best = 0;
+  try {
+    const sr = buf.sampleRate;
+    const ch = buf.getChannelData(0);
+    const start = Math.max(0, Math.min(ch.length, Math.floor(startSec * sr)));
+    const win = Math.max(64, Math.floor(0.08 * sr));
+    const hop = Math.max(32, Math.floor(0.04 * sr));
+    const end = Math.min(ch.length, start + Math.floor(6 * sr));
+    for (let i = start; i + win <= end; i += hop) {
+      let sum = 0;
+      for (let j = i; j < i + win; j += 2) { const v = ch[j]; sum += v * v; }
+      const rms = Math.sqrt(sum / Math.ceil(win / 2));
+      if (rms > best) best = rms;
+    }
+    if (best === 0 && end > start) {
+      let sum = 0, n = 0;
+      for (let i = start; i < end; i += 2) { const v = ch[i]; sum += v * v; n++; }
+      best = Math.sqrt(sum / Math.max(1, n));
+    }
+  } catch (e) { /* ignore */ }
+  return best;
 }
 
 export function createAudio(opts = {}) {
@@ -121,7 +149,12 @@ export function createAudio(opts = {}) {
     })).then((buf) => {
       if (!buf || !ctx) return null;
       const peak = bufferPeak(buf);
-      const entry = { buffer: buf, offset: firstVoiceOffset(buf), peak, norm: clamp(0.82 / Math.max(0.02, peak), 0.35, 6.5), dur: buf.duration };
+      const off = firstVoiceOffset(buf);
+      const rms = bufferLoudRms(buf, off / Math.max(1, buf.sampleRate));
+      // 感知响度归一：目标最响 80ms RMS ≈ 0.16 (-16dBFS)，并用 0.95/peak 限制峰值不削波
+      const loudGain = Math.min(0.16 / Math.max(0.004, rms), 0.95 / Math.max(0.02, peak));
+      const norm = clamp(loudGain, 0.2, 24);
+      const entry = { buffer: buf, offset: off, peak, rms, norm, dur: buf.duration };
       audioBuffers.set(name, entry);
       if (gunStats.loaded.indexOf(name) < 0) gunStats.loaded.push(name);
       loading.delete(name);
@@ -137,8 +170,10 @@ export function createAudio(opts = {}) {
   function preloadAllSamples() {
     if (!ctx) return;
     // S16.69：错峰解码，避免进对局首次点击瞬间 20+ 条 mp3 同时解码/重采样阻塞主线程
-    const names = [...KILL_SAMPLES, ...GUN_SAMPLE_KEYS, ...MISC_SAMPLE_KEYS, ...EXO_KEYS];
-    names.forEach((n, i) => { setTimeout(() => loadDecoded(n), 30 + i * 45); });
+    const fireFirst = Object.values(WEAPON_AUDIO_SLOT).map((sl) => 'official/' + sl + '_fire');
+    const seen = new Set();
+    const names = [...fireFirst, ...KILL_SAMPLES, ...GUN_SAMPLE_KEYS, ...MISC_SAMPLE_KEYS, ...EXO_KEYS].filter((n) => (seen.has(n) ? false : (seen.add(n), true)));
+    names.forEach((n, i) => { setTimeout(() => loadDecoded(n), 20 + i * 24); });
     flushAgentPreloads();
   }
   // S16.70：按特工预载官方技能施放音 + 官方实录脚步（只预载对局出现的特工，避免一次解码 300+ 文件）
@@ -155,7 +190,7 @@ export function createAudio(opts = {}) {
   }
   function flushAgentPreloads() {
     if (!ctx || !pendingAgents.size) return;
-    const baseDelay = 30 + (KILL_SAMPLES.length + GUN_SAMPLE_KEYS.length + MISC_SAMPLE_KEYS.length + EXO_KEYS.length) * 45;
+    const baseDelay = 20 + (KILL_SAMPLES.length + GUN_SAMPLE_KEYS.length + MISC_SAMPLE_KEYS.length + EXO_KEYS.length + 20) * 24;
     for (const id of pendingAgents) {
       pendingAgents.delete(id);
       const keys = agentSampleKeys(id);
@@ -328,18 +363,29 @@ export function createAudio(opts = {}) {
   function noise(p) { const c = ok(); if (!c) return; const bus = p.bus || sfx; noiseAt(c, bus, c.currentTime, p); }
 
   // ───── 真实采样播放（带随机速率、削头部静音、可叠低频/瞬态） ─────
-  function playDecoded(name, { dest = null, gain = 1, rate = 1, delay = 0, offsetOverride = null, durCap = null } = {}) {
+  function playDecoded(name, { dest = null, gain = 1, rate = 1, delay = 0, offsetOverride = null, durCap = null, maxDur = null, fadeOut = 0.03 } = {}) {
     const c = ctx; const ent = c && audioBuffers.get(name);
     if (!c || !ent || !dest) return false;
     try {
       const src = c.createBufferSource(); src.buffer = ent.buffer;
-      src.playbackRate.value = clamp(rate, 0.5, 2.0);
+      const rr = clamp(rate, 0.5, 2.0);
+      src.playbackRate.value = rr;
       const g = c.createGain(); g.gain.value = gain;
       src.connect(g); g.connect(dest);
       const off = offsetOverride != null ? offsetOverride : ent.offset;
       const t = c.currentTime + Math.max(0, delay);
-      const maxDur = durCap != null ? durCap : Math.max(0.05, (ent.dur - off) / Math.max(0.5, rate));
-      src.start(t, Math.max(0, Math.min(off, Math.max(0, ent.dur - 0.01))), maxDur);
+      const full = Math.max(0.05, (ent.dur - off) / rr);
+      const capVal = durCap != null ? durCap : maxDur;
+      const capped = capVal != null && capVal < full;
+      const playDur = capped ? Math.max(0.03, capVal) : full;
+      if (capped && fadeOut > 0) {
+        // 尾部淡出，避免硬截断产生“咔”声（官方 mp3 尾音被截时尤其明显）
+        const fo = Math.min(fadeOut, playDur * 0.45);
+        g.gain.setValueAtTime(gain, t);
+        g.gain.setValueAtTime(gain, t + Math.max(0, playDur - fo));
+        g.gain.linearRampToValueAtTime(0.0001, t + playDur);
+      }
+      src.start(t, Math.max(0, Math.min(off, Math.max(0, ent.dur - 0.01))), playDur);
       return true;
     } catch (e) { return false; }
   }
@@ -359,8 +405,15 @@ export function createAudio(opts = {}) {
     sniper: { nf: 800, nd: 0.34, nb: 0.55, tf: 70, td: 0.22, tb: 0.40, sub: 44, sd: 0.30, sb: 0.44 },
     machinegun: { nf: 1300, nd: 0.14, nb: 0.34, tf: 105, td: 0.09, tb: 0.22, sub: 66, sd: 0.13, sb: 0.24 },
   };
-  const SAMPLE_BODY_LAYER = { sidearm: 0.32, smg: 0.28, shotgun: 0.44, rifle: 0.36, sniper: 0.46, machinegun: 0.34 };
-  const SAMPLE_OUT_GAIN = { sidearm: 0.82, smg: 0.74, shotgun: 0.90, rifle: 0.86, sniper: 0.92, machinegun: 0.82 };
+  const SAMPLE_BODY_LAYER = { sidearm: 0.22, smg: 0.20, shotgun: 0.28, rifle: 0.22, sniper: 0.30, machinegun: 0.22 };
+  const SAMPLE_OUT_GAIN = { sidearm: 0.82, smg: 0.68, shotgun: 0.90, rifle: 0.84, sniper: 0.98, machinegun: 0.78 };
+  // S16.92：按武器区分官方开火采样的相对响度（消音枪更轻、狙击/霰弹更炸），避免所有枪一样响
+  const WEAPON_OUT_GAIN = {
+    classic: 0.86, shorty: 0.92, frenzy: 0.80, ghost: 0.64, tracer: 0.88, sheriff: 0.94,
+    stinger: 0.72, spectre: 0.64, bucky: 0.96, judge: 0.86, bulldog: 0.80, guardian: 0.92,
+    phantom: 0.74, feral: 0.88, vandal: 0.86, marshal: 1.0, outlaw: 1.02, operator: 1.06,
+    ares: 0.78, odin: 0.82,
+  };
   function synthShotLayer(c, dest, t0, P, silenced, level) {
     const nf = P.nf * (silenced ? 0.72 : 1), nb = P.nb * (silenced ? 0.62 : 1);
     // 1) 主噪声爆音（高频 → 中频扫频）
@@ -378,7 +431,10 @@ export function createAudio(opts = {}) {
     const slot = WEAPON_AUDIO_SLOT[id];
     if (slot) {
       const k = 'official/' + slot + '_fire';
-      if (audioBuffers.has(k) || loading.has(k)) return k;
+      if (audioBuffers.has(k)) return k;
+      // S16.92：仍在 loading 的官方采样不能当作就绪 —— 旧版 loading 阶段返回官方 key，shot() 取不到 buffer
+      // 直接掉进纯合成枪声，加载完成的几秒内枪声完全不对。这里立即催加载并继续用旧采样兜底。
+      if (!loading.has(k) && !failedLoads.has(k)) loadDecoded(k);
     }
     if (WEAPON_SAMPLE[id]) return WEAPON_SAMPLE[id];
     return CAT_FALLBACK_SAMPLE[cat] || 'pistol_fire';
@@ -422,22 +478,25 @@ export function createAudio(opts = {}) {
     }
     const key = shotSampleKey(id, cat);
     const ent = audioBuffers.get(key);
+    const isOfficial = key.startsWith('official/');
     let played = false;
     if (ent) {
-      const outGain = SAMPLE_OUT_GAIN[cat] || 0.85;
-      const isOfficial = key.startsWith('official/');
-      // 官方 mp3 尾部较长：按枪截断（连发不糊、单发保留枪管尾音）
+      const outGain = isOfficial ? (WEAPON_OUT_GAIN[id] || SAMPLE_OUT_GAIN[cat] || 0.85) : (SAMPLE_OUT_GAIN[cat] || 0.85);
+      // 官方 mp3 尾部较长：按枪截断并做 30ms 淡出（连发不糊、不产生硬截断咔声、保留枪管尾音）
       const cap = isOfficial ? (WEAPON_FIRE_CAP[id] || 0.36) : 0.9;
-      played = playDecoded(key, { dest: out, gain: ent.norm * outGain, rate: 0.95 + Math.random() * 0.09, durCap: cap });
+      // 官方原声音高不随机漂移（旧版 ±4.5% 会让枪声跑调），只保留 ±0.8% 的细微变化
+      const rate = isOfficial ? 0.992 + Math.random() * 0.016 : 0.97 + Math.random() * 0.06;
+      played = playDecoded(key, { dest: out, gain: ent.norm * outGain, rate, durCap: cap, fadeOut: 0.03 });
       if (played && isOfficial) officialStats.gun++;
     }
     if (played) gunStats.sampled++; else gunStats.fallback++;
-    gunStats.lastKey = key; gunStats.lastMode = played ? 'sample+synth' : 'synth';
-    // 合成层：采样就绪→低频体/瞬态叠层；未就绪→完整合成兜底
+    gunStats.lastKey = key; gunStats.lastMode = played ? (isOfficial ? 'official-sample' : 'sample+synth') : 'synth';
+    // 合成层：官方完整采样已含低频/瞬态/尾音 → 不再叠自制合成层（旧版固定叠 0.36 会让枪声发闷、响度对不上）；
+    // 旧非官方采样只留很薄的瞬态层；采样未就绪时才用完整合成兜底。
     const silenced = id === 'ghost' || id === 'spectre' || id === 'phantom';
     const P = SHOT_SYNTH[cat] || SHOT_SYNTH.rifle;
-    const layer = played ? (SAMPLE_BODY_LAYER[cat] || 0.34) : 1.0;
-    synthShotLayer(c, out, t0, P, silenced, layer * att);
+    const layer = played ? (isOfficial ? 0 : (SAMPLE_BODY_LAYER[cat] || 0.22)) : 1.0;
+    if (layer > 0) synthShotLayer(c, out, t0, P, silenced, layer * att);
   }
 
   // 换弹 / 切枪 / 护盾破碎 / 爆炸 / 烟雾等道具采样 + 合成兜底
@@ -487,16 +546,10 @@ export function createAudio(opts = {}) {
     const c = ok(); if (!c) return;
     const t0 = c.currentTime;
     if (isKill) {
-      // S16.70：官方击杀确认音（Valorantek KillConfirm，2.18s 原文件截取前 0.9s 清晰瞬态）
-      const kc = audioBuffers.get('official/kill_confirm');
-      if (kc && playDecoded('official/kill_confirm', { dest: sfx, gain: kc.norm * 0.62, rate: 1, durCap: 0.9 })) {
-        officialStats.killConfirm++;
-        return;
-      }
-      toneAt(c, sfx, t0, { f: 760, f2: 460, type: 'square', a: 0.001, d: 0.065, peak: 0.22 });
-      toneAt(c, sfx, t0, { f: 1480, type: 'sine', a: 0.001, d: 0.14, peak: 0.15 });
-      toneAt(c, sfx, t0, { f: 1976, type: 'sine', a: 0.001, d: 0.17, peak: 0.11, delay: 0.022 });
-      noiseAt(c, sfx, t0, { dur: 0.03, f: 3900, q: 1.2, peak: 0.13 });
+      // S16.92：致命命中不再额外叠 official/kill_confirm —— 紧接着 kill() 会播放官方 Base_Kill_n 击杀音，
+      // 旧版两个 0.9s/3s 击杀音重叠，听感又糊又响、像两个提示音打架。
+      toneAt(c, sfx, t0, { f: 1480, type: 'sine', a: 0.001, d: 0.09, peak: 0.12 });
+      noiseAt(c, sfx, t0, { dur: 0.024, f: 3600, q: 1.2, peak: 0.08 });
     } else if (head) {
       toneAt(c, sfx, t0, { f: 1180, f2: 860, type: 'square', a: 0.001, d: 0.055, peak: 0.25 });
       toneAt(c, sfx, t0, { f: 2360, type: 'sine', a: 0.0008, d: 0.10, peak: 0.11 });
@@ -551,7 +604,7 @@ export function createAudio(opts = {}) {
         const act = order.find(a => acts.includes(a)) || acts[0];
         const akey = 'official/' + slug + '_' + slot + '_' + act;
         const ent = audioBuffers.get(akey);
-        if (ent && playDecoded(akey, { dest: out, gain: ent.norm * 0.66, rate: 0.97 + Math.random() * 0.06, durCap: 2.4 })) {
+        if (ent && playDecoded(akey, { dest: out, gain: ent.norm * 0.58, rate: 0.97 + Math.random() * 0.06, durCap: 2.4 })) {
           officialStats.ability++;
           return;
         }
@@ -598,7 +651,7 @@ export function createAudio(opts = {}) {
     if (c && audioBuffers.has(name)) {
       const ent = audioBuffers.get(name);
       // S16.70：击杀横幅直接播放官方默认击杀横幅原声（Base_Kill_1..5.mp3 已替换为官方 Default_1..5 原文件），不再叠自制合成叮声
-      webPlayed = playDecoded(name, { dest: killBus, gain: ent.norm * gain * 0.88, rate: 0.985 + 0.01 * (idx - 1) });
+      webPlayed = playDecoded(name, { dest: killBus, gain: ent.norm * gain * 0.62, rate: 0.985 + 0.01 * (idx - 1) });
       if (webPlayed) killStats.webAudio++;
     }
     if (!webPlayed) {
@@ -635,7 +688,7 @@ export function createAudio(opts = {}) {
       if (list && list.length) {
         const key = 'footsteps/' + list[(Math.random() * list.length) | 0];
         const ent = audioBuffers.get(key);
-        if (ent && playDecoded(key, { dest: stepBus, gain: ent.norm * 0.58 * loud, rate: 0.94 + Math.random() * 0.12, durCap: 0.36 })) {
+        if (ent && playDecoded(key, { dest: stepBus, gain: ent.norm * 0.42 * loud, rate: 0.94 + Math.random() * 0.12, durCap: 0.36 })) {
           officialStats.footstep++;
           return;
         }
@@ -664,7 +717,7 @@ export function createAudio(opts = {}) {
       if (list && list.length) {
         const key = 'footsteps/' + list[(Math.random() * list.length) | 0];
         const ent = audioBuffers.get(key);
-        if (ent && playDecoded(key, { dest: out, gain: ent.norm * 0.72, rate: 0.93 + Math.random() * 0.14, durCap: 0.38 })) {
+        if (ent && playDecoded(key, { dest: out, gain: ent.norm * 0.54, rate: 0.93 + Math.random() * 0.14, durCap: 0.38 })) {
           officialStats.footstep++;
           return;
         }

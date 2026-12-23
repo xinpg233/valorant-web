@@ -11,9 +11,9 @@ export const WEAPON_AUDIO_SLOT = {
 
 // 每把枪的官方开火采样截断上限（秒）：官方 mp3 含较长尾音，连发时截断避免 40+ 长音叠成糊墙
 export const WEAPON_FIRE_CAP = {
-  classic: 0.34, shorty: 0.42, frenzy: 0.24, ghost: 0.26, tracer: 0.42, sheriff: 0.48,
-  stinger: 0.18, spectre: 0.18, bucky: 0.52, judge: 0.34, bulldog: 0.24, guardian: 0.44,
-  phantom: 0.22, feral: 0.26, vandal: 0.26, marshal: 0.62, outlaw: 0.60, operator: 0.74,
+  classic: 0.38, shorty: 0.44, frenzy: 0.24, ghost: 0.30, tracer: 0.42, sheriff: 0.62,
+  stinger: 0.17, spectre: 0.18, bucky: 0.50, judge: 0.38, bulldog: 0.25, guardian: 0.50,
+  phantom: 0.20, feral: 0.28, vandal: 0.30, marshal: 0.86, outlaw: 0.82, operator: 1.02,
   ares: 0.22, odin: 0.20,
 };
 

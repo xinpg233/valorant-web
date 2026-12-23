@@ -58,6 +58,57 @@ function withTimeout(p, ms, label) {
   });
 }
 
+// S16.92 官方体素碰撞补洞：官方 collision-voxels 在 A 高台/箱子顶、B 点箱顶、中区平台等 28 个官方导航可行走节点
+// 下方缺少支撑体素（导航图判定可走，体素却是空的）——玩家走上去直接掉进地图底。这里以官方 navigation.json 的
+// valid 节点为准，凡节点脚底半径 0.3m 内找不到 y±0.25m 的支撑顶面，就在节点脚下补一块 0.95m × 0.95m 的碰撞地板。
+function patchVoxelWalkGaps(vox, navData) {
+  if (!vox || !navData || !Array.isArray(navData.nodes) || !Array.isArray(navData.valid)) return 0;
+  const { W, H, D, x0, y0, z0, sx, sy, sz, data, bitpacked } = vox;
+  const solid = (ix, iy, iz) => {
+    if (iy < 0 || iy >= H) return false;
+    if (ix < 0 || ix >= W || iz < 0 || iz >= D) return true;
+    const k = (iz * W + ix) * H + iy;
+    if (bitpacked === false) return data[k] !== 0;
+    return (data[k >> 3] & (1 << (k & 7))) !== 0;
+  };
+  const setSolid = (ix, iy, iz) => {
+    if (iy < 0 || iy >= H || ix < 0 || ix >= W || iz < 0 || iz >= D) return;
+    const k = (iz * W + ix) * H + iy;
+    if (bitpacked === false) data[k] = 1;
+    else data[k >> 3] |= (1 << (k & 7));
+  };
+  const hasSupport = (x, y, z, r) => {
+    const ix0 = Math.floor((x - r - x0) / sx), ix1 = Math.floor((x + r - 1e-4 - x0) / sx);
+    const iz0 = Math.floor((z - r - z0) / sz), iz1 = Math.floor((z + r - 1e-4 - z0) / sz);
+    const iyHi = Math.min(H - 1, Math.floor((y + 0.06 - y0) / sy) + 1);
+    const iyLo = Math.max(0, Math.floor((y - 0.25 - y0) / sy) - 1);
+    for (let iz = iz0; iz <= iz1; iz++) for (let ix = ix0; ix <= ix1; ix++) {
+      for (let iy = iyHi; iy >= iyLo; iy--) {
+        if (!solid(ix, iy, iz)) continue;
+        const top = y0 + (iy + 1) * sy;
+        if (Math.abs(top - y) <= 0.25) return true;
+        break;
+      }
+    }
+    return false;
+  };
+  let fixed = 0;
+  for (let i = 0; i < navData.nodes.length; i++) {
+    if (!navData.valid[i]) continue;
+    const p = navData.nodes[i]; if (!p) continue;
+    const x = p[0], y = p[1], z = p[2];
+    if (hasSupport(x, y, z, 0.3)) continue;
+    fixed++;
+    // 支撑顶面尽量贴合官方导航节点高度；铺 4 格厚避免薄层被下坠穿透，半径约 0.5m（覆盖玩家胶囊半径）
+    const iyTop = Math.max(0, Math.min(H - 1, Math.round((y - 0.04 - y0) / sy) - 1));
+    const ix0 = Math.floor((x - 0.5 - x0) / sx), ix1 = Math.floor((x + 0.5 - x0) / sx);
+    const iz0 = Math.floor((z - 0.5 - z0) / sz), iz1 = Math.floor((z + 0.5 - z0) / sz);
+    for (let iz = iz0; iz <= iz1; iz++) for (let ix = ix0; ix <= ix1; ix++) for (let t = 0; t < 4; t++) setSolid(ix, iyTop - t, iz);
+  }
+  if (fixed) vox._patchedGaps = fixed;
+  return fixed;
+}
+
 // 与官方查看器 official-map.js 完全一致的材质补全 + 重打光规则（贴图烘焙色 + Lambert 受光 + AO 顶点色）
 function prepareOfficialMaterials(root, alphaStats, renderer) {
   const FOLIAGE_RE = /Plant(?!er)|Vines|Foliage|Leaf|Leaves|Fern|Shrub|Creeper|Bush|MossOvergrowth|Flower|Ivy|Canopy|TreeCard|Conifer|Arborvitae|Palm|Bonsai|Bananna|Agave|Cabbage|Jasmine|Philodendron|MorningGlory|Cables/i;
@@ -152,6 +203,8 @@ export async function buildOfficialAscentMap({ renderer, scene, onProgress } = {
   ]), 30000, 'resources');
   step('正在生成官方碰撞世界与导航…');
   const vox = decodeVoxelBuffer(voxRaw);
+  const patchedGaps = patchVoxelWalkGaps(vox, navData);
+  if (patchedGaps) console.warn('[official-ascent] 补上官方体素碰撞缺口', patchedGaps, '处（导航可行走节点缺支撑）');
   const world = createVoxelWorld(vox);
   const nav = buildOfficialNav(navData, { world });
 

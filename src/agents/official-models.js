@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
-import { buildGun } from './agent-model.js?v=bbf9ed26';
+import { buildGun } from './agent-model.js?v=a0f94f79';
 
 // 目标身高（米）：用于按官方模型绑定盒自动换算比例，替代旧版写死的 4 个 scale
 const TARGET_HEIGHT = {

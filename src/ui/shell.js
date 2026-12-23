@@ -6,14 +6,15 @@ import { MODES } from '../data/rules.js?v=277ed842';
 import { loadSave, saveGame, resetSave } from '../core/save.js?v=49087fc8';
 import { KEY_ACTIONS, keyLabel, codeFromEvent, rebindKey, resetKeybinds } from '../core/keybinds.js?v=121ffdd6';
 import { agentIconPath, agentFullPath, skillIconPath } from './agent-portraits.js?v=af888040';
-import { lobbyHomeHTML, roomCodeModalHTML } from './lobby-home.js?v=67be8dab';
+import { lobbyHomeHTML, roomCodeModalHTML } from './lobby-home.js?v=eb93ac3b';
+import { dailiesPanelHTML, missionsPanelHTML, patchPanelHTML, mailPanelHTML, bindPanelClose } from './lobby-panels.js?v=a4a7f761';
 import { isTouchDevice } from '../core/device.js?v=27497164';
-import { createAudio } from '../audio/audio.js?v=5189d546';
+import { createAudio } from '../audio/audio.js?v=9716b630';
 import { appNav } from '../core/app-nav.js?v=5e27eeee';
-import { renderSettingsHTML, bindSettingsUI } from './settings-ui.js?v=7b80f693';
+import { renderSettingsHTML, bindSettingsUI } from './settings-ui.js?v=2cba2e81';
 import { rankProgress, PLACEMENT_MATCHES } from '../core/competitive-rank.js?v=cd848694';
-import { careerScreenHTML, careerMatchModalHTML } from './career-screen.js?v=7ffb115e';
-import { collectionScreenHTML } from './collection-screen.js?v=27ac9dc1';
+import { careerScreenHTML, careerMatchModalHTML } from './career-screen.js?v=d725b096';
+import { collectionScreenHTML } from './collection-screen.js?v=c3220665';
 import { storeScreenHTML, storePurchaseModalHTML } from './store-screen.js?v=abca2e61';
 import { getBundle } from '../data/store.js?v=d20b2e3b';
 import { drawWeaponIcon } from './weapon-icons.js?v=ea13e011';
@@ -469,6 +470,39 @@ export function createShell(save) {
         audio.unlock(); audio.ui('click');
         appNav.enterOfficialMap();
       });
+
+      // S16.92 大厅二级面板：每日奖励 / 任务 / 更新公告 / 邮件（官方端瓦点开这些入口都有独立界面）
+      const openLobbyPanel = (kind) => {
+        audio.unlock(); audio.ui('click');
+        el.querySelectorAll('[data-panel-root]').forEach(n => n.remove());
+        const oldModal = el.querySelector('#hm-modal'); if (oldModal) oldModal.remove();
+        const html = kind === 'dailies' ? dailiesPanelHTML(save)
+          : kind === 'missions' ? missionsPanelHTML(save)
+          : kind === 'patch' ? patchPanelHTML()
+          : mailPanelHTML(save);
+        el.insertAdjacentHTML('beforeend', html);
+        bindPanelClose(el);
+        const claim = $('#hm-daily-claim', el);
+        if (claim) claim.addEventListener('click', () => {
+          if (claim.disabled) return;
+          const today = new Date().toISOString().slice(0, 10);
+          if (save.profile._dailyClaimed === today) return;
+          save.profile.kingdom = Number(save.profile.kingdom || 0) + 150;
+          save.profile._dailyClaimed = today;
+          try { saveGame(save); } catch (e) { /* ignore */ }
+          audio.ui('buy');
+          toast('已领取 150 王国币');
+          go('menu', { force: true });
+        });
+      };
+      const bindPanelBtn = (sel, kind) => { const b = $(sel, el); if (b) b.addEventListener('click', () => openLobbyPanel(kind)); };
+      bindPanelBtn('#hm-daily-open', 'dailies');
+      bindPanelBtn('#hm-tasks-open', 'missions');
+      bindPanelBtn('#hm-patch-open', 'patch');
+      bindPanelBtn('#hm-mail-open', 'mail');
+      el.querySelectorAll('[data-panel]').forEach(b => b.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openLobbyPanel(b.dataset.panel); }
+      }));
 
       // 房间代码：弹窗输入并「加入」
       $('#hm-code', el).addEventListener('click', () => {

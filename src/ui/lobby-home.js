@@ -83,7 +83,7 @@ export function lobbyHomeHTML(v) {
         <div class="hm-workbrand" aria-label="瓦罗紫特"><i></i><b>瓦罗紫特</b><span>VALORANT 同人复刻</span></div>
         <div class="hm-topright">
           <button class="hm-tico" data-nav="pass" title="活动">${IC.ticket}</button>
-          <button class="hm-tico" data-nav="career" title="邮件">${IC.mail}</button>
+          <button class="hm-tico" id="hm-mail-open" data-panel="mail" title="邮件">${IC.mail}</button>
           <span class="hm-cur" title="无畏点券">${curImg('vp', '无畏点券')}<b>${num(p.vp)}</b></span>
           <span class="hm-cur" title="源晶点数">${curImg('radianite', '源晶点数')}<b>${num(p.radianite)}</b></span>
           <span class="hm-cur" title="王国币">${curImg('kingdom', '王国币')}<b>${num(p.kingdom)}</b></span>
@@ -93,10 +93,10 @@ export function lobbyHomeHTML(v) {
 
       <!-- 每日奖励 / 任务 -->
       <div class="hm-daily">
-        <div class="dl"><b>每日奖励</b><span>${daily}/4</span></div>
-        <div class="badge"><i>1</i></div>
+        <button class="dl hm-dailybtn" id="hm-daily-open" type="button" title="查看每日奖励"><b>每日奖励</b><span>${daily}/4</span></button>
+        <div class="badge"><i>${Math.min(4, daily + 1)}</i></div>
         <div class="sep"></div>
-        <div class="dl tasks"><div><b>任务</b><span>${quests}/3</span></div><i class="tbars">${IC.bars}</i></div>
+        <button class="dl tasks hm-dailybtn" id="hm-tasks-open" type="button" title="查看任务"><div><b>任务</b><span>${quests}/3</span></div><i class="tbars">${IC.bars}</i></button>
       </div>
 
       <!-- 左列：模式面板 -->
@@ -154,7 +154,7 @@ export function lobbyHomeHTML(v) {
             </div>
           </div>
         </div>
-        <div class="hm-card patch" data-nav="pass" title="更新公告 13.11">
+        <div class="hm-card patch" id="hm-patch-open" data-panel="patch" title="更新公告 13.11" role="button" tabindex="0">
           <div class="hm-pv">
             <svg viewBox="0 0 200 98" preserveAspectRatio="xMidYMid slice">
               <rect width="200" height="98" fill="#2c1219"/>
@@ -232,10 +232,10 @@ export function lobbyHomeMobileHTML(v) {
 
       <div class="hmm-scroll">
         <div class="hm-daily">
-          <div class="dl"><b>每日奖励</b><span>${daily}/4</span></div>
-          <div class="badge"><i>1</i></div>
+          <button class="dl hm-dailybtn" id="hm-daily-open" type="button" title="查看每日奖励"><b>每日奖励</b><span>${daily}/4</span></button>
+          <div class="badge"><i>${Math.min(4, daily + 1)}</i></div>
           <div class="sep"></div>
-          <div class="dl tasks"><div><b>任务</b><span>${quests}/3</span></div><i class="tbars">${IC.bars}</i></div>
+          <button class="dl tasks hm-dailybtn" id="hm-tasks-open" type="button" title="查看任务"><div><b>任务</b><span>${quests}/3</span></div><i class="tbars">${IC.bars}</i></button>
         </div>
 
         <button class="hm-mode" id="nav-start" data-nav="modes" title="选择模式">
@@ -288,7 +288,7 @@ export function lobbyHomeMobileHTML(v) {
               </div>
             </div>
           </div>
-          <div class="hm-card patch" data-nav="pass" title="更新公告 13.11">
+          <div class="hm-card patch" id="hm-patch-open" data-panel="patch" title="更新公告 13.11" role="button" tabindex="0">
             <div class="hm-pv">
               <svg viewBox="0 0 200 98" preserveAspectRatio="xMidYMid slice">
                 <rect width="200" height="98" fill="#2c1219"/>

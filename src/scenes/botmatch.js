@@ -8,11 +8,11 @@
 
 import * as THREE from 'three';
 import { getMapDef } from '../maps/index.js?v=406f6173';
-import { buildGridMap } from '../maps/map-loader.js?v=b30fa595';
+import { buildGridMap } from '../maps/map-loader.js?v=f2155c60';
 import { applyMapLighting } from '../render/map-lighting.js?v=48e6f86a';
 import { mergeStaticMeshes } from '../render/static-batch.js?v=3f4bbb89';
 import { buildNav } from '../core/nav.js?v=c6c4363b';
-import { createBotMatch } from '../core/bot.js?v=4a9e95ad';
+import { createBotMatch } from '../core/bot.js?v=62d1f0c1';
 import { getMap } from '../data/maps.js?v=3dc3b66c';
 import { getWeapon } from '../data/weapons.js?v=26236046';
 import { getAgent, AGENTS } from '../data/agents.js?v=8873bf1a';
@@ -21,24 +21,24 @@ import { applyKeybinds } from '../core/keybinds.js?v=121ffdd6';
 import { MOVEMENT, RULES } from '../data/rules.js?v=277ed842';
 import { raycastWorld } from '../core/collision.js?v=71e04303';
 import { Minimap } from '../maps/minimap.js?v=e417dae6';
-import { WeaponViewModel, applyWeaponEnvironment } from '../weapons/weapon-model.js?v=3be93dff';
-import { buildAgentAvatar } from '../agents/agent-model-v3.js?v=a5544753';
-import { createBuyMenu } from '../ui/buy-menu.js?v=c9080354';
-import { drawSkillIcon } from '../ui/skill-icons.js?v=0b769f2c';
+import { WeaponViewModel, applyWeaponEnvironment } from '../weapons/weapon-model.js?v=049f9e06';
+import { buildAgentAvatar } from '../agents/agent-model-v3.js?v=7b74aebb';
+import { createBuyMenu } from '../ui/buy-menu.js?v=e1b95641';
+import { drawSkillIcon } from '../ui/skill-icons.js?v=fa633985';
 import { skillIconPath } from '../ui/agent-portraits.js?v=af888040';
 import { buildPerSkillFx } from '../ui/skill-fx-per.js?v=11b8a08e';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createCascade } from './cascade-runtime.js?v=156fce05';
 import { createValorFx } from './valorstrike-fx.js?v=18cf595b';
-import { SLOT_INFO, hasStatus, statusList, canUseSkills, moveSpeedMul, altModeFor } from '../agents/skills.js?v=62f89386';
-import { createAudio } from '../audio/audio.js?v=5189d546';
+import { SLOT_INFO, hasStatus, statusList, canUseSkills, moveSpeedMul, altModeFor } from '../agents/skills.js?v=b669b4bc';
+import { createAudio } from '../audio/audio.js?v=9716b630';
 import { drawWeaponIcon } from '../ui/weapon-icons.js?v=ea13e011';
 import { agentAvatarHTML, agentFullPath, agentIconPath } from '../ui/agent-portraits.js?v=af888040';
 import { saveGame } from '../core/save.js?v=49087fc8';
 import { applyCompetitiveResult } from '../core/competitive-rank.js?v=cd848694';
 import { appNav } from '../core/app-nav.js?v=5e27eeee';
 import { isTouchDevice } from '../core/device.js?v=27497164';
-import { createTouchControls } from '../ui/touch-controls.js?v=8eec82d6';
+import { createTouchControls } from '../ui/touch-controls.js?v=7f8d1cc4';
 import { applyCrosshair, setCrosshairBloom } from '../ui/crosshair.js?v=01da1306';
 import { applyTouchLayout, getTouch } from '../ui/touch-layout.js?v=addb4d65';
 import {
@@ -652,7 +652,7 @@ export async function buildBotmatch({ dom, save, params, renderer }) {
   let map = null, lighting = null, officialLoaded = false;
   if (useOfficial) {
     try {
-      const { buildOfficialAscentMap } = await import('../maps/official-ascent.js?v=095b9c79');
+      const { buildOfficialAscentMap } = await import('../maps/official-ascent.js?v=92501b12');
       map = await buildOfficialAscentMap({ renderer, scene });
       lighting = map.lighting || {};
       officialLoaded = true;
@@ -795,6 +795,8 @@ export async function buildBotmatch({ dom, save, params, renderer }) {
     ai.damageActor(humanActor, dmg, { attackerId: null, weaponId: null, zone: 'body', ignoreShield: true, fall: true });
     if (humanActor.alive) showBanner('坠落伤害', `-${Math.round(dmg)} 生命值 · 无视护甲`, '', 1.1);
   };
+  // S16.92 防掉图兜底：每帧记录最近一次「站稳且在地图内」的位置；即使走到残留碰撞缺口掉下去，也回到安全点而不是死了/卡死
+  const lastSafe = { x: humanActor ? humanActor.pos.x : 0, y: humanActor ? humanActor.pos.y : 0, z: humanActor ? humanActor.pos.z : 0, yaw: humanActor ? humanActor.yaw : 0, ok: false };
   controller.onFall = () => {
     if (humanMode && humanActor && humanActor.alive) {
       if (map.special.includes('void_fall')) {
@@ -803,7 +805,11 @@ export async function buildBotmatch({ dom, save, params, renderer }) {
         state.fireHeld = false; state.adsHeld = false;
         return;
       }
-      const a = humanActor; controller.setPosition(a.pos.x, a.pos.y + 0.05, a.pos.z, a.yaw, 0);
+      const a = humanActor;
+      const sp = lastSafe.ok ? lastSafe : { x: a.pos.x, y: a.pos.y, z: a.pos.z, yaw: a.yaw };
+      controller.setPosition(sp.x, sp.y + 0.05, sp.z, sp.yaw ?? a.yaw, 0);
+      controller._syncCamera && controller._syncCamera();
+      showBanner('已返回安全位置', '检测到地图碰撞缺口，自动拉回', '', 1.1);
     }
   };
   if (humanMode) {
@@ -3355,6 +3361,10 @@ export async function buildBotmatch({ dom, save, params, renderer }) {
           controller.vel.x = 0; controller.vel.z = 0;
           controller._syncCamera();
         }
+      }
+      // 记录安全落点（只在地面且不在 buying 边界外/虚空中时刷新）
+      if (a.alive && controller.grounded && Number.isFinite(controller.pos.y)) {
+        lastSafe.x = controller.pos.x; lastSafe.y = controller.pos.y; lastSafe.z = controller.pos.z; lastSafe.yaw = controller.yaw; lastSafe.ok = true;
       }
       if (map.special.includes('void_fall')) {
         // 幽邃地窟：无边界，跌出地面即坠崖身亡

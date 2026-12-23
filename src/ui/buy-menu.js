@@ -5,11 +5,11 @@
 // 机制：仅购买阶段 + 己方购买区可购买；已拥有显示「已有」；当回合买错可原价退款（右键 / 退款按钮）；
 //      资金不足置灰；双击卡片快速购买；B 关闭（由外部场景绑定）；Esc 关闭。
 import { ARMORS, getWeapon } from '../data/weapons.js?v=26236046';
-import { BUY_COLUMNS } from '../core/economy.js?v=5a14a8b6';
+import { BUY_COLUMNS } from '../core/economy.js?v=cb3bdc8a';
 import { getOfficialGun } from '../data/official-guns.js?v=c8763a89';
 import { getAgent } from '../data/agents.js?v=8873bf1a';
-import { describeSkill, SLOT_INFO } from '../agents/skills.js?v=62f89386';
-import { skillIconURL } from './skill-icons.js?v=0b769f2c';
+import { describeSkill, SLOT_INFO } from '../agents/skills.js?v=b669b4bc';
+import { skillIconURL } from './skill-icons.js?v=fa633985';
 import { agentIconPath } from './agent-portraits.js?v=af888040';
 
 const FIRE_LABEL = { semi: '半自动', auto: '全自动', melee: '近战' };
