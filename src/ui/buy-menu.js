@@ -8,7 +8,7 @@ import { ARMORS, getWeapon } from '../data/weapons.js?v=26236046';
 import { BUY_COLUMNS } from '../core/economy.js?v=cb3bdc8a';
 import { getOfficialGun } from '../data/official-guns.js?v=c8763a89';
 import { getAgent } from '../data/agents.js?v=8873bf1a';
-import { describeSkill, SLOT_INFO } from '../agents/skills.js?v=b669b4bc';
+import { describeSkill, SLOT_INFO } from '../agents/skills.js?v=1cb7fcf9';
 import { skillIconURL } from './skill-icons.js?v=bc541e34';
 import { agentIconPath } from './agent-portraits.js?v=af888040';
 

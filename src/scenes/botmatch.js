@@ -12,7 +12,7 @@ import { buildGridMap } from '../maps/map-loader.js?v=f2155c60';
 import { applyMapLighting } from '../render/map-lighting.js?v=48e6f86a';
 import { mergeStaticMeshes } from '../render/static-batch.js?v=3f4bbb89';
 import { buildNav } from '../core/nav.js?v=c6c4363b';
-import { createBotMatch } from '../core/bot.js?v=7b9aa6a6';
+import { createBotMatch } from '../core/bot.js?v=15667429';
 import { getMap } from '../data/maps.js?v=3dc3b66c';
 import { getWeapon } from '../data/weapons.js?v=26236046';
 import { getAgent, AGENTS } from '../data/agents.js?v=8873bf1a';
@@ -21,17 +21,18 @@ import { applyKeybinds } from '../core/keybinds.js?v=121ffdd6';
 import { MOVEMENT, RULES } from '../data/rules.js?v=277ed842';
 import { raycastWorld } from '../core/collision.js?v=71e04303';
 import { Minimap } from '../maps/minimap.js?v=e417dae6';
-import { WeaponViewModel, applyWeaponEnvironment } from '../weapons/weapon-model.js?v=4d4e5688';
+import { WeaponViewModel, applyWeaponEnvironment } from '../weapons/weapon-model.js?v=91da9e1c';
 import { buildAgentAvatar } from '../agents/agent-model-v3.js?v=99c55d0b';
 import { createBuyMenu } from '../ui/buy-menu.js?v=425b93fd';
 import { drawSkillIcon } from '../ui/skill-icons.js?v=bc541e34';
 import { skillIconPath } from '../ui/agent-portraits.js?v=af888040';
 import { buildPerSkillFx } from '../ui/skill-fx-per.js?v=11b8a08e';
 import { createIsoWallOfficial, preloadIsoWallOfficial } from '../agents/iso-wall-official.js?v=75fab36c';
+import { createBuyBarrier } from './buy-barrier.js?v=b1a9c6cd';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createCascade } from './cascade-runtime.js?v=156fce05';
 import { createValorFx } from './valorstrike-fx.js?v=18cf595b';
-import { SLOT_INFO, hasStatus, statusList, canUseSkills, moveSpeedMul, altModeFor } from '../agents/skills.js?v=b669b4bc';
+import { SLOT_INFO, hasStatus, statusList, canUseSkills, moveSpeedMul, altModeFor } from '../agents/skills.js?v=1cb7fcf9';
 import { createAudio } from '../audio/audio.js?v=d2878e99';
 import { drawWeaponIcon } from '../ui/weapon-icons.js?v=ea13e011';
 import { agentAvatarHTML, agentFullPath, agentIconPath } from '../ui/agent-portraits.js?v=af888040';
@@ -673,6 +674,8 @@ export async function buildBotmatch({ dom, save, params, renderer }) {
     mergeStaticMeshes(map.group);
     for (const ch of scene.children) if (ch && ch.name && ch.name.endsWith('-backdrop')) mergeStaticMeshes(ch);
   }
+  // S17.01 开局购买阶段出生屏障（官方 Ascent 闸口位置 + 官方解包贴图材质）
+  const buyBarrier = createBuyBarrier({ mapId: map.id || mapId, map, scene });
   const envTex = lighting.envTex || map.envTex || null;
   if (envTex) applyWeaponEnvironment(envTex, 0.68);
   // S16.68 性能：地图里 10+ 盏暖光点光源会让每个像素多跑十几轮 PBR 光照。
@@ -3373,15 +3376,25 @@ export async function buildBotmatch({ dom, save, params, renderer }) {
           controller.vel.x = 0; controller.vel.z = 0; controller._syncCamera();
         }
       }
-      // 购买阶段：允许在出生点屏障范围内自由移动，但不能越过屏障进入中场
+      // 购买阶段：挡在真实闸口屏障内（官方 Ascent 2+3 道屏障；其他图回退圆形屏障）
       if (inBuy) {
-        const sp = st.sides[humanTeam] === 'attack' ? map.spawns.attack : map.spawns.defend;
-        const dx = controller.pos.x - sp.x, dz = controller.pos.z - sp.z, bd = Math.hypot(dx, dz);
-        if (bd > 23.5) {
-          const k = 23.5 / bd;
-          controller.pos.x = sp.x + dx * k; controller.pos.z = sp.z + dz * k;
-          controller.vel.x = 0; controller.vel.z = 0;
-          controller._syncCamera();
+        const side = st.sides[humanTeam] === 'attack' ? 'attack' : 'defend';
+        if (buyBarrier) {
+          const solved = buyBarrier.collide(controller.pos.x, controller.pos.z, side);
+          if (Math.abs(solved.x - controller.pos.x) + Math.abs(solved.z - controller.pos.z) > 1e-4) {
+            controller.pos.x = solved.x; controller.pos.z = solved.z;
+            controller.vel.x = 0; controller.vel.z = 0;
+            controller._syncCamera();
+          }
+        } else {
+          const sp = side === 'attack' ? map.spawns.attack : map.spawns.defend;
+          const dx = controller.pos.x - sp.x, dz = controller.pos.z - sp.z, bd = Math.hypot(dx, dz);
+          if (bd > 23.5) {
+            const k = 23.5 / bd;
+            controller.pos.x = sp.x + dx * k; controller.pos.z = sp.z + dz * k;
+            controller.vel.x = 0; controller.vel.z = 0;
+            controller._syncCamera();
+          }
         }
       }
       // 记录安全落点（只在地面且不在 buying 边界外/虚空中时刷新）
@@ -4034,6 +4047,7 @@ export async function buildBotmatch({ dom, save, params, renderer }) {
       if (d2 > 4) controller.setPosition(humanActor.pos.x, humanActor.pos.y + 0.05, humanActor.pos.z, humanActor.yaw, 0);
     }
     firstTick = false;
+    if (buyBarrier) buyBarrier.update(dt, ai.match.state.phase);
     syncAvatars(dt);
     syncSkillFx(dt);
     syncFxLightPool();
@@ -4068,7 +4082,7 @@ export async function buildBotmatch({ dom, save, params, renderer }) {
 
   // ───── 调试 & 测试 API ─────
   const api = {
-    ai, map, nav, scene, camera, audio, official: !!map.official,
+    ai, map, nav, scene, camera, audio, official: !!map.official, buyBarrier,
     humanId, humanMode, sim, short, seed: seedParam,
     get phase() { return ai.match.state.phase; },
     get snapshot() { return ai.snapshot(); },

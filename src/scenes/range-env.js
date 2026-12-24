@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createWorld } from '../core/collision.js?v=71e04303';
-import { applyWeaponEnvironment } from '../weapons/weapon-model.js?v=4d4e5688';
+import { applyWeaponEnvironment } from '../weapons/weapon-model.js?v=91da9e1c';
 
 export const RANGE_ROOM = { halfW: 13.6, backZ: -35.6, frontZ: 10.8, height: 8.8, ridgeY: 11.9 };
 export const CONSOLE_Z = 4.74;

@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { WeaponViewModel, applyWeaponEnvironment } from '../weapons/weapon-model.js?v=4d4e5688';
+import { WeaponViewModel, applyWeaponEnvironment } from '../weapons/weapon-model.js?v=91da9e1c';
 import { preloadOfficialFP } from '../weapons/official-fp.js?v=f3721e00';
 import { createAudio } from '../audio/audio.js?v=d2878e99';
 import { createBallistics } from './official-ballistics.js?v=9916171f';
