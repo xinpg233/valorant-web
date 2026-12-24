@@ -277,9 +277,13 @@ export const SKILL_IMPLS = {
   },
 
   // ══════════════════════════════ 壹决 Iso ══════════════════════════════
-  'iso.c': (E) => { // 绝对屏障：能量墙沿地面前推，吸收子弹
-    const yaw = E.actor.yaw || 0, f = fwdOf(E);
-    wall(E, { x: E.actor.pos.x + f.x * 4.4, z: E.actor.pos.z + f.z * 4.4, yaw, length: 7, duration: 4.6, blocksLOS: false, blocksMove: false, blocksBullets: true, hp: 150, style: 'containmentWall' });
+  'iso.c': (E) => { // 绝对屏障：官方数据——施放距离 5m、总时长 5.4s（成形 0.4s）、4.6s 前推 27.5m，辅助射击半速 13.75m；不可摧毁、挡子弹/视野、人和技能可穿
+    const yaw = E.actor.yaw || 0, f = fwdOf(E), alt = !!E.opts.alt;
+    wall(E, {
+      x: E.actor.pos.x + f.x * 5.0, z: E.actor.pos.z + f.z * 5.0, yaw,
+      length: 4.53, duration: 5.4, blocksLOS: true, blocksMove: false, blocksBullets: true, style: 'containmentWall',
+      move: { dx: f.x, dz: f.z, speed: alt ? (13.75 / 4.6) : (27.5 / 4.6), distance: alt ? 13.75 : 27.5, start: 0.4, end: 5.0 },
+    });
   },
   'iso.q': (E) => { // 稳态剥离：穿墙能量弹，易伤并压制
     proj(E, { speed: 34, gravity: 0, time: 0.36, payload: { radius: 2.0, damage: 40, status: 'vulnerable', statusDur: 4.0, status2: 'suppressed', status2Dur: 4.0, requiresLos: false, impactFx: 'suppress' }, impactFx: 'suppress', style: 'undercut' });

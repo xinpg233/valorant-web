@@ -4,7 +4,7 @@
 //  · 大招点（击杀 / 下包 / 拆包 / 能量球 +1）与大招消耗
 //  · 每次施放产出统一结果对象 { ok, slot, type, name, family, effects, statuses, targets, ... }，供场景/测试/AI 共用
 import { getAgent } from '../data/agents.js?v=8873bf1a';
-import { SKILL_IMPLS } from './skill-impls.js?v=f2c92831';
+import { SKILL_IMPLS } from './skill-impls.js?v=47e14f93';
 
 export const SKILL_SLOTS = ['c', 'q', 'e', 'x'];
 export const SLOT_INFO = {

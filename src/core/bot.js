@@ -1969,6 +1969,19 @@ export function createBotMatch(opts = {}) {
         if (ef.remaining <= 0) self.worldEffects.splice(i, 1);
         continue;
       }
+      ef.age = (ef.age || 0) + dt;
+      // S17.00 官方绝对屏障：成形 0.4s 后沿施放方向前推 27.5m（4.6s）；辅助射击半速
+      if (ef.move && !ef.move.done) {
+        const m = ef.move, t0 = m.start ?? 0, t1 = m.end ?? 1e9;
+        if (ef.age >= t0 && ef.age <= t1) {
+          const left = (m.distance || 0) - (m.traveled || 0);
+          const d = Math.min(Math.max(0, left), Math.min(dt, 0.05) * (m.speed || 0));
+          ef.x += (m.dx || 0) * d;
+          ef.z += (m.dz || 0) * d;
+          m.traveled = (m.traveled || 0) + d;
+          if (m.traveled >= (m.distance || 0) - 1e-4) m.done = true;
+        }
+      }
       ef.remaining = (ef.remaining ?? 0) - dt;
       if (live && ef.harmful && ef.dps > 0 && ef.remaining > 0) {
         ef.tickAcc = (ef.tickAcc || 0) + dt;

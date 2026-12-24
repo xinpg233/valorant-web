@@ -12,7 +12,7 @@ import { buildGridMap } from '../maps/map-loader.js?v=f2155c60';
 import { applyMapLighting } from '../render/map-lighting.js?v=48e6f86a';
 import { mergeStaticMeshes } from '../render/static-batch.js?v=3f4bbb89';
 import { buildNav } from '../core/nav.js?v=c6c4363b';
-import { createBotMatch } from '../core/bot.js?v=7cc6b5d0';
+import { createBotMatch } from '../core/bot.js?v=7b9aa6a6';
 import { getMap } from '../data/maps.js?v=3dc3b66c';
 import { getWeapon } from '../data/weapons.js?v=26236046';
 import { getAgent, AGENTS } from '../data/agents.js?v=8873bf1a';
@@ -21,12 +21,13 @@ import { applyKeybinds } from '../core/keybinds.js?v=121ffdd6';
 import { MOVEMENT, RULES } from '../data/rules.js?v=277ed842';
 import { raycastWorld } from '../core/collision.js?v=71e04303';
 import { Minimap } from '../maps/minimap.js?v=e417dae6';
-import { WeaponViewModel, applyWeaponEnvironment } from '../weapons/weapon-model.js?v=049f9e06';
+import { WeaponViewModel, applyWeaponEnvironment } from '../weapons/weapon-model.js?v=4d4e5688';
 import { buildAgentAvatar } from '../agents/agent-model-v3.js?v=99c55d0b';
 import { createBuyMenu } from '../ui/buy-menu.js?v=425b93fd';
 import { drawSkillIcon } from '../ui/skill-icons.js?v=bc541e34';
 import { skillIconPath } from '../ui/agent-portraits.js?v=af888040';
 import { buildPerSkillFx } from '../ui/skill-fx-per.js?v=11b8a08e';
+import { createIsoWallOfficial, preloadIsoWallOfficial } from '../agents/iso-wall-official.js?v=75fab36c';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createCascade } from './cascade-runtime.js?v=156fce05';
 import { createValorFx } from './valorstrike-fx.js?v=18cf595b';
@@ -862,6 +863,7 @@ export async function buildBotmatch({ dom, save, params, renderer }) {
 
   // ───── S16.90 官方 Cascade 技能粒子（直接照搬官方技能原版粒子系统/贴图/网格，替换对局内自绘技能特效） ─────
   const cascade = createCascade({ THREE, GLTFLoader, scene, camera, base: './assets/particles/cascade/' });
+  preloadIsoWallOfficial().catch(() => {});
   let cascadeAbil = null;
   try { cascade.loadAbilities().then((a) => { cascadeAbil = a; }).catch(() => {}); } catch (_) {}
   const CASCADE_OFF = params?.get('cas') === '0';
@@ -917,6 +919,17 @@ export async function buildBotmatch({ dom, save, params, renderer }) {
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.035, 6, 18), ringM); ring.rotation.x = Math.PI / 2; g.add(ring);
       const pl = fxLightStub(pc, 1.6, 6, 2); g.add(pl);
       g.position.set(x, y, z); g.userData.spin = 5.2;
+      scene.add(g); return g;
+    }
+    // S17.00 壹决 C：官方 Seq_C_Wall_Base 网格 + 官方贴图/参数（不用逐技能自绘）
+    if (ef.fx === 'iso.c' && ef.kind === 'wall') {
+      const g = createIsoWallOfficial();
+      g.position.set(x, y, z);
+      g.rotation.y = (ef.yaw || 0) + Math.PI / 2; // 网格 +X 为墙前沿法线
+      const pl = new THREE.Object3D();
+      pl.userData.fxLight = { color: 0x8a6cff, intensity: 2.6, distance: 12, decay: 2 };
+      pl.position.set(0.7, 1.55, 0);
+      g.add(pl);
       scene.add(g); return g;
     }
     // S16：逐技能独立特效（120 个技能各有专属模型/配色/动效），装置/召唤物走下方通用实体模型；未命中再回退旧 kind switch
@@ -1137,8 +1150,8 @@ export async function buildBotmatch({ dom, save, params, renderer }) {
         skillFx.set(ef.id, rec);
       }
       rec.eff = ef;
-      // S16.27 投掷物/装置/召唤物由运行时逐帧更新位置
-      if (ef.kind === 'projectile' || ef.kind === 'device' || ef.kind === 'pet') rec.obj.position.set(ef.x || 0, ef.y || 0, ef.z || 0);
+      // S16.27 投掷物/装置/召唤物由运行时逐帧更新位置；S17.00 能量墙前推也同步
+      if (ef.kind === 'projectile' || ef.kind === 'device' || ef.kind === 'pet' || ef.kind === 'wall') rec.obj.position.set(ef.x || 0, ef.y || 0, ef.z || 0);
       const total = Math.max(0.1, ef.duration || 1), rem = Math.max(0, ef.remaining ?? 0);
       const fade = Math.min(1, rem / Math.min(1.2, total) * 1.1 + 0.05);
       const prog = 1 - Math.min(1, rem / total);
@@ -1182,6 +1195,7 @@ export async function buildBotmatch({ dom, save, params, renderer }) {
     }
     for (const [id, rec] of skillFx) {
       if (live.has(id)) continue;
+      if (rec.obj.userData.officialIsoWall) rec.obj.userData.disposed = true;
       scene.remove(rec.obj);
       rec.obj.traverse(o => { if (o.geometry && o.geometry.dispose) o.geometry.dispose(); });
       if (rec.casInsts) { for (const inst of rec.casInsts) { try { if (inst) inst.stopped = true; } catch (_) {} } }
@@ -1189,7 +1203,11 @@ export async function buildBotmatch({ dom, save, params, renderer }) {
     }
   }
   function clearSkillFx() {
-    for (const rec of skillFx.values()) { scene.remove(rec.obj); rec.obj.traverse(o => { if (o.geometry && o.geometry.dispose) o.geometry.dispose(); }); }
+    for (const rec of skillFx.values()) {
+      if (rec.obj.userData.officialIsoWall) rec.obj.userData.disposed = true;
+      scene.remove(rec.obj);
+      rec.obj.traverse(o => { if (o.geometry && o.geometry.dispose) o.geometry.dispose(); });
+    }
     skillFx.clear();
     try { cascade.reset(); } catch (_) {}
     try { valorFx.clear(); } catch (_) {}
