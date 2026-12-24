@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { createMuzzleFlash } from './muzzle-flash.js?v=8f465976';
 import { FEEL, feelKickPulse } from './feel.js?v=36091ada';
-import { createOfficialFP, isOfficialFPWeapon } from './official-fp.js?v=43590a53';
+import { createOfficialFP, isOfficialFPWeapon } from './official-fp.js?v=8411ffd4';
 
 // ─────────── 材质（原皮默认配色：石墨黑 / 枪钢灰 / 哑光聚合物 / 少量金属银与橙黄准星点） ───────────
 let _mats = null;

@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
-import { createExoRig, loadExoOfficialData, loadOfficialHologramWeapon } from './exo-edge-anim.js?v=4ca57044';
+import { createExoRig, loadExoOfficialData, loadOfficialHologramWeapon } from './exo-edge-anim.js?v=35c7f4cf';
 import { createExoSwipeFX } from './exo-swipe-fx.js?v=a70f8a12';
 
 export const FP_GUN_BY_WEAPON = {
@@ -705,31 +705,41 @@ export async function createOfficialFP(agentId, weaponId, envTex = null) {
         const pulse = 0.86 + 0.10 * Math.sin(tt) + 0.05 * Math.sin(tt * 2.7 + 1.1);
         if (en.official) {
           const clip = exo.clip, tt2 = exo.time, dd = Math.max(0.01, exo.duration || 1);
-          let sy = 1, sxz = 1, kk = pulse * (1 + hk * 0.5);
+          // S16.99：不再缩放整个武器 group（旧版切刀把刀柄/护手一起压扁拉长，明显不是官方）；
+          // 切刀的全息刃展开改由官方材质 shader 的 uReveal 沿刀身 +Y 从护手扫向刀尖。
+          let reveal = 1.0;
           if (clip === 'EquipLv2') {
             const u = Math.min(1, Math.max(0, tt2 / dd));
-            const r = Math.min(1, Math.max(0, (u - 0.05) / 0.34));
-            const sm = r * r * (3 - 2 * r);
-            sy = 0.10 + 0.90 * sm; sxz = 0.97 + 0.03 * sm; kk = pulse * (0.55 + 0.85 * (1 - sm));
-          } else {
-            sy = 1 + hk * 0.05; sxz = 1 + hk * 0.04;
+            const r = Math.min(1, Math.max(0, (u - 0.04) / 0.42));
+            reveal = r * r * (3 - 2 * r);
           }
-          for (const e of en.mats) e.mat.opacity = Math.min(1, e.base * kk);
-          if (en.group) en.group.scale.set(sxz, sy, sxz);
-          // S16.86：官方挥砍热区（exo.heat）+ 按下瞬间 kick → 刀身自发光/全息纹路爆亮偏粉白，还原展示片一闪
+          if (en.group) en.group.scale.set(1, 1, 1);
+          if (en.bladeMat && en.bladeMat.isShaderMaterial) {
+            const bm = en.bladeMat;
+            bm.uniforms.uTime.value = tt;
+            bm.uniforms.uReveal.value = reveal;
+            bm.uniforms.uHeat.value = clip === 'EquipLv2' ? 0 : Math.min(1, Math.max(hk, kick * 0.92));
+            bm.uniforms.uAlpha.value = 1.0;
+          }
+          const linePulse = clip === 'EquipLv2' ? (0.55 + 0.45 * reveal) * (0.92 + 0.08 * Math.sin(tt)) : pulse;
+          for (const e of en.mats) e.mat.opacity = Math.min(1, e.base * linePulse);
+          // 官方挥砍热区（exo.heat）+ 按下瞬间 kick → 刀身自发光/全息纹路爆亮偏粉白，还原展示片一闪
           if (clip !== 'EquipLv2') {
             const k = Math.max(hk, kick * 0.92);
-            if (en.bladeMat) {
+            if (en.bladeMat && !en.bladeMat.isShaderMaterial) {
               const hot = Math.min(1, k);
               en.bladeMat.emissiveIntensity = en.baseEmissive * (1 + hot * 3.6 + kick * 1.6);
               if (en.baseEmissiveColor && en.hotEmissiveColor) en.bladeMat.emissive.copy(en.baseEmissiveColor).lerp(en.hotEmissiveColor, hot);
             }
             if (en.linesMat) {
-              en.linesMat.opacity = Math.min(1, 0.92 * pulse + kick * 0.35);
+              en.linesMat.opacity = Math.min(1, 0.96 * pulse + kick * 0.30);
               if (en.baseLinesColor && en.hotLinesColor) en.linesMat.color.copy(en.baseLinesColor).lerp(en.hotLinesColor, kick);
             }
           } else {
-            if (en.bladeMat) { en.bladeMat.emissiveIntensity = en.baseEmissive; if (en.baseEmissiveColor) en.bladeMat.emissive.copy(en.baseEmissiveColor); }
+            if (en.bladeMat && !en.bladeMat.isShaderMaterial) {
+              en.bladeMat.emissiveIntensity = en.baseEmissive;
+              if (en.baseEmissiveColor) en.bladeMat.emissive.copy(en.baseEmissiveColor);
+            }
             if (en.linesMat && en.baseLinesColor) en.linesMat.color.copy(en.baseLinesColor);
           }
         } else {

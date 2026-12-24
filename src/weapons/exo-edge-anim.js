@@ -282,7 +282,7 @@ export function loadOfficialHologramWeapon(envTex = null) {
   if (_holoWeaponPromise) return _holoWeaponPromise;
   _holoWeaponPromise = (async () => {
     const loader = new GLTFLoader();
-    const [gltf, df, nm, mrs, aem, ar, arLines, arOutline] = await Promise.all([
+    const [gltf, df, nm, mrs, aem, ar, arLines, arOutline, iridMask, iridBase] = await Promise.all([
       loader.loadAsync(HOLO_GLB_URL),
       loadTex(new THREE.TextureLoader(), 'Melee_Hologram_DF', true),
       loadTex(new THREE.TextureLoader(), 'Melee_Hologram_NM', false),
@@ -291,42 +291,114 @@ export function loadOfficialHologramWeapon(envTex = null) {
       loadTex(new THREE.TextureLoader(), 'Melee_Hologram_AR', true),
       loadTex(new THREE.TextureLoader(), 'Melee_Hologram_AR_Line_01', true),
       loadTex(new THREE.TextureLoader(), 'Melee_Hologram_AR_OutlineMask', false),
+      loadTex(new THREE.TextureLoader(), 'Melee_Hologram_Iridescence_Mask_v3', false),
+      loadTex(new THREE.TextureLoader(), 'Iridescence_Base_Hologram', false),
     ]);
     const root = gltf.scene;
     root.name = 'leiqie-exo-edge-official';
-    // 官方材质（名称来自 GLB）：
-    //  Melee_Hologram_MI = 金属刀柄/护手（DF/NM/MRS/AEM）
-    //  Hologram_EmissiveLines_Purple_MI = 紫色自发光纹路
-    //  Melee_Hologram_Holographic_MI = 半透明全息能量刀身（AR + OutlineMask + 扫描线，BlendMode=TranslucentGreyTransmittance / Unlit）
-    const bodyMat = new THREE.MeshStandardMaterial({
-      name: 'Hologram_Body_Official', color: 0xffffff,
-      map: df || null, normalMap: nm || null,
-      metalness: 0.82, roughness: 0.30,
-      emissive: new THREE.Color(0x16062e), emissiveIntensity: 0.55,
+
+    // S16.99：材质严格按客户端解包的官方 MI 参数重建（不再手调深紫/自发光数值）：
+    //  Melee_Hologram_MI.json：BlendMode 0 / AresFirstPerson，DF+NM+MRS+AEM，Iridescence Mask 0.2，
+    //    UseDiffuseEmissive=true，Emissive Color #8C0073，Emissive Intensity 6.0。
+    //  Melee_Hologram_Holographic_MI.json：BlendMode 2 TranslucentGreyTransmittance / Unlit / TwoSided，
+    //    BaseBicolorD #3F00FF、GradientColor (1.67,0,10)、LineColor (3.47,0.2,10)、BrightEdge 白 300、
+    //    ScanlineUV (1,320,2,2) / ScanlineColor 等。刀身改为 Unlit 半透明全息着色器。
+    const bodyMat = new THREE.MeshPhysicalMaterial({
+      name: 'Melee_Hologram_MI_Official', color: 0xffffff,
+      map: df || null, normalMap: nm || null, roughnessMap: mrs || null,
+      aoMap: aem || null, aoMapIntensity: 0.85,
+      metalness: 0.86, roughness: 0.34,
+      emissive: new THREE.Color(0x8c0073), emissiveMap: df || null, emissiveIntensity: 1.55,
+      iridescence: iridMask ? 0.2 : 0.0, iridescenceMap: iridMask || null, iridescenceIOR: 1.3,
+      iridescenceThicknessRange: [120, 380],
+      clearcoat: 0.22, clearcoatRoughness: 0.28,
       side: THREE.DoubleSide,
     });
-    if (mrs) { bodyMat.roughnessMap = mrs; bodyMat.metalnessMap = null; }
-    if (aem) { bodyMat.aoMap = aem; bodyMat.aoMapIntensity = 0.7; }
-    if (envTex) { bodyMat.envMap = envTex; bodyMat.envMapIntensity = 1.4; }
+    if (envTex) { bodyMat.envMap = envTex; bodyMat.envMapIntensity = 1.25; }
+    if (iridBase) iridBase.dispose?.(); // 4px 渐变条仅用于官方 Iridescence 采样，Three 用 iridescenceIOR 近似
 
-    // 官方 Hologram_EmissiveLines_Purple_MI：EmissiveColor_A #76167F / B #6B50A4
+    // 官方 EmissiveLines_Purple：护手/柄部细线发光
     const linesMat = new THREE.MeshBasicMaterial({
-      name: 'Hologram_Lines_Official', color: 0xe0a6ff, toneMapped: false,
-      transparent: true, opacity: 0.92, side: THREE.DoubleSide,
+      name: 'Hologram_Lines_Official', color: 0xf0b8ff, toneMapped: false,
+      transparent: true, opacity: 0.96, side: THREE.DoubleSide,
       blending: THREE.AdditiveBlending, depthWrite: false,
     });
 
-    // 官方 Melee_Hologram_Holographic_MI：BlendMode 2（TranslucentGreyTransmittance）
-    // 官方展示片里满级刀身是「深紫实体金属刃 + 紫色全息内纹 + 亮紫刃缘」，不是整片透明发光。
-    // 底刃：深紫金属 PBR + 官方 AR 贴图做自发光纹路；叠层：AR_OutlineMask 做亮紫刃缘泛光。
-    const bladeMat = new THREE.MeshStandardMaterial({
-      name: 'Hologram_Blade_Official', color: 0xbfa0ff,
-      map: ar || null,
-      metalness: 0.30, roughness: 0.34,
-      emissive: new THREE.Color(0xb44dff), emissiveMap: ar || null, emissiveIntensity: 3.2,
-      side: THREE.DoubleSide,
+    // 官方 Holographic 全息刃：Unlit 半透明（NormalBlending 对应 TranslucentGreyTransmittance），
+    // AR 面板底纹 + AR_Line_01 线路 + OutlineMask 亮刃缘 + 官方扫描线；沿刀身 +Y 由柄向刀尖扫描展开。
+    const bladeMat = new THREE.ShaderMaterial({
+      name: 'Melee_Hologram_Holographic_MI_Official',
+      uniforms: {
+        tAR: { value: ar || null }, tLine: { value: arLines || null }, tOutline: { value: arOutline || null },
+        uTime: { value: 0 }, uReveal: { value: 1.2 }, uHeat: { value: 0 }, uAlpha: { value: 1.0 },
+      },
+      vertexShader: `
+        #include <common>
+        #include <skinning_pars_vertex>
+        varying vec2 vUv; varying vec3 vNW; varying vec3 vVW; varying float vY;
+        void main() {
+          #include <beginnormal_vertex>
+          #include <skinbase_vertex>
+          #include <skinnormal_vertex>
+          #include <defaultnormal_vertex>
+          #include <begin_vertex>
+          #include <skinning_vertex>
+          vUv = uv; vY = transformed.y;
+          vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0);
+          vNW = normalize(transformedNormal);
+          vVW = normalize(-mvPosition.xyz);
+          gl_Position = projectionMatrix * mvPosition;
+        }`,
+      fragmentShader: `
+        uniform sampler2D tAR; uniform sampler2D tLine; uniform sampler2D tOutline;
+        uniform float uTime; uniform float uReveal; uniform float uHeat; uniform float uAlpha;
+        varying vec2 vUv; varying vec3 vNW; varying vec3 vVW; varying float vY;
+        void main() {
+          vec4 b = texture2D(tAR, vUv);
+          vec4 ln = texture2D(tLine, vUv);
+          float edge = texture2D(tOutline, vUv).r;
+          // OutlineMask 只有 0.74 以上才是真正刃缘亮线（0.4~0.7 是面板灰阶，不能整个刷白）
+          float edgeHi = smoothstep(0.74, 0.97, edge);
+          float lum = max(max(b.r, b.g), b.b);
+
+          // 官方 BaseBicolorD (#3F00FF) → AR 霓虹面板底纹；GradientColor 紫粉渐变
+          vec3 baseCol = mix(vec3(0.10, 0.02, 0.95), b.rgb * 1.42, 0.72);
+          // AR_Line_01 是打包通道（R 大面/描边，G 内部渐变形状，B=0），只用 G 做内部紫粉流光
+          float gradMask = clamp(ln.g, 0.0, 1.0);
+          baseCol += vec3(0.42, 0.10, 0.95) * gradMask * 0.38;
+          // 官方 LineColor (3.466,0.2,10.0)：沿 AR 亮纹再叠一层霓虹紫线
+          float neon = smoothstep(0.45, 0.90, lum) * (1.0 - smoothstep(0.55, 0.85, edge));
+          baseCol += vec3(0.85, 0.16, 1.0) * neon * 0.50;
+
+          // 官方 ScanlineUV (1,320,2,2)、Scanline Rotation 0.25、Scanline Intensity 0.3
+          float sc = 0.5 + 0.5 * sin((vUv.y * 320.0 + vUv.x * 1.0) * 6.2831853 + uTime * 1.6);
+          float scan = mix(1.0, 0.78 + 0.22 * sc, 0.30);
+
+          // 菲涅尔边缘：内缘亮紫、外缘粉白（对应官方 GradientColor / Bright Edge）
+          float ndv = abs(dot(normalize(vNW), normalize(vVW)));
+          float rim = pow(1.0 - ndv, 2.4);
+          float rimHot = pow(1.0 - ndv, 4.8);
+          vec3 col = baseCol * (0.86 + rim * 0.80) * scan;
+          col += vec3(1.0, 0.78, 1.0) * edgeHi * (1.05 + rim * 0.50);
+          col += vec3(0.55, 0.16, 1.0) * rimHot * 0.85;
+          // 挥砍热区：整体推亮并转粉白（官方展示片一闪），但保留内部纹路
+          vec3 hotCol = mix(col, vec3(1.0, 0.82, 1.0) * 1.18, 0.42);
+          col = mix(col, hotCol, clamp(uHeat, 0.0, 1.0));
+
+          float alpha = clamp(0.54 + lum * 0.26 + edgeHi * 0.36 + rim * 0.18, 0.0, 0.96) * uAlpha;
+          // 切刀 EquipLv2：沿刀身局部 +Y 从护手向刀尖扫描展开（0 → 1.2），不做模型缩放
+          float rv = mix(0.02, 1.32, clamp(uReveal, 0.0, 1.0));
+          float on = 1.0 - smoothstep(rv - 0.10, rv, vY);
+          float front = smoothstep(rv - 0.10, rv - 0.02, vY) * (1.0 - smoothstep(rv - 0.02, rv + 0.05, vY));
+          if (on < 0.01) discard;
+          alpha *= on;
+          col += vec3(1.0, 0.62, 1.0) * front * 2.2;
+          gl_FragColor = vec4(col, clamp(alpha, 0.0, 1.0));
+        }`,
+      transparent: true, depthWrite: false, depthTest: true, side: THREE.DoubleSide,
+      blending: THREE.NormalBlending, toneMapped: false,
     });
-    if (envTex) { bladeMat.envMap = envTex; bladeMat.envMapIntensity = 1.5; }
+
     const bladeMeshes = [];
     root.traverse((o) => {
       if (!o.isMesh) return;
@@ -344,15 +416,14 @@ export function loadOfficialHologramWeapon(envTex = null) {
 
     root.userData.energy = {
       mats: [
-        { mat: linesMat, base: 0.92 },
+        { mat: linesMat, base: 0.96 },
       ],
-      // S16.86：官方展示片挥砍瞬间刀身爆亮粉白（EmissiveLines/Blade 叠加强闪光），运行时由 official-fp 按官方动作热区驱动
       bladeMat, linesMat,
-      baseEmissive: 3.2,
-      baseEmissiveColor: new THREE.Color(0xb44dff),
+      baseEmissive: 1.55,
+      baseEmissiveColor: new THREE.Color(0x8c0073),
       hotEmissiveColor: new THREE.Color(0xff8cf5),
-      baseLinesColor: new THREE.Color(0xe0a6ff),
-      hotLinesColor: new THREE.Color(0xffe6ff),
+      baseLinesColor: new THREE.Color(0xf0b8ff),
+      hotLinesColor: new THREE.Color(0xffffff),
       group: root,
       official: true,
     };

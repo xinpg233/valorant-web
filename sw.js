@@ -4,7 +4,7 @@
  *       带内容哈希 ?v=hash 的 JS/CSS 与普通 JS/CSS 成功后写入 Cache，重试仍失败时回退缓存；
  *       HTML 导航请求不拦截，避免影响入口更新。
  */
-const CACHE = 'wz-runtime-v12';
+const CACHE = 'wz-runtime-v13';
 const RETRYABLE = new Set([408, 425, 429, 500, 502, 503, 504]);
 
 self.addEventListener('install', () => { self.skipWaiting(); });
